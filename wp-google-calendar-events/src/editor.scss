@@ -1,0 +1,85 @@
+/**
+ * Google Calendar Events Block — Editor-Only Styles
+ *
+ * Styles specific to the block editor experience: SSR loading states,
+ * placeholder, and API key warning notice.
+ */
+
+// ---------------------------------------------------------------------------
+// ServerSideRender loading placeholder
+// ---------------------------------------------------------------------------
+
+.gcal-events-ssr-loading {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 6em;
+	padding: 2em;
+	color: #666;
+	gap: 0.5em;
+
+	p {
+		margin: 0;
+		font-size: 0.9em;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Empty state placeholder (no credentials entered yet)
+// ---------------------------------------------------------------------------
+
+.gcal-events-ssr-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 2.5em 1.5em;
+	border: 2px dashed #ddd;
+	border-radius: 6px;
+	color: #999;
+	text-align: center;
+	gap: 0.5em;
+
+	.dashicons {
+		font-size: 2.5em;
+		width: auto;
+		height: auto;
+	}
+
+	p {
+		margin: 0;
+		font-size: 0.88em;
+		max-width: 28em;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Editor wrapper (applied via useBlockProps)
+// ---------------------------------------------------------------------------
+
+.gcal-events-editor-wrapper {
+	// Prevent the editor canvas from inheriting overly-tight line-height.
+	line-height: 1.5;
+}
+
+// ---------------------------------------------------------------------------
+// API key security notice (rendered inside InspectorControls)
+// ---------------------------------------------------------------------------
+
+.gcal-events-key-notice {
+	margin-top: 0.5em;
+
+	.components-notice__content {
+		font-size: 0.82em;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Adjust filter-note paragraph to match component help-text style
+// ---------------------------------------------------------------------------
+
+.gcal-events-filter-note.components-base-control__help {
+	margin-top: 0;
+	font-style: italic;
+}

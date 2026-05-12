@@ -1,0 +1,17 @@
+{
+  "name": "google-calendar-events-block",
+  "version": "1.0.0",
+  "description": "WordPress Gutenberg block to display events from Google Calendar or ICS files.",
+  "author": "Your Name",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "build": "wp-scripts build",
+    "start": "wp-scripts start",
+    "lint:js": "wp-scripts lint-js",
+    "lint:css": "wp-scripts lint-style",
+    "packages-update": "wp-scripts packages-update"
+  },
+  "devDependencies": {
+    "@wordpress/scripts": "^31.8.0"
+  }
+}

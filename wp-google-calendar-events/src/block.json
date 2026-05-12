@@ -1,0 +1,112 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "gcal-events/calendar-events",
+	"version": "1.0.0",
+	"title": "Calendar Events",
+	"category": "widgets",
+	"icon": "calendar-alt",
+	"description": "Display upcoming events from Google Calendar or a public ICS file, with per-event export links for Google Calendar, Outlook, Yahoo Calendar, and ICS download.",
+	"keywords": [
+		"calendar",
+		"events",
+		"google calendar",
+		"ics",
+		"schedule"
+	],
+	"textdomain": "gcal-events",
+	"editorScript": "file:./index.js",
+	"editorStyle":  "file:./index.css",
+	"style":        "file:./frontend.css",
+	"viewScript":   "file:./frontend.js",
+	"attributes": {
+		"sourceType": {
+			"type": "string",
+			"default": "api",
+			"enum": ["api", "ics"]
+		},
+		"icsUrl": {
+			"type": "string",
+			"default": ""
+		},
+		"calendarId": {
+			"type": "string",
+			"default": ""
+		},
+		"apiKey": {
+			"type": "string",
+			"default": ""
+		},
+		"enableFilter": {
+			"type": "boolean",
+			"default": false
+		},
+		"filterField": {
+			"type": "string",
+			"default": "summary",
+			"enum": ["summary", "description", "location"]
+		},
+		"exactMatch": {
+			"type": "boolean",
+			"default": false
+		},
+		"filterText": {
+			"type": "string",
+			"default": ""
+		},
+		"showTitle": {
+			"type": "boolean",
+			"default": true
+		},
+		"showDate": {
+			"type": "boolean",
+			"default": true
+		},
+		"showTime": {
+			"type": "boolean",
+			"default": true
+		},
+		"showLocation": {
+			"type": "boolean",
+			"default": true
+		},
+		"showDescription": {
+			"type": "boolean",
+			"default": false
+		},
+		"eventsPerPage": {
+			"type": "number",
+			"default": 10
+		},
+		"showPastEvents": {
+			"type": "boolean",
+			"default": false
+		},
+		"layoutStyle": {
+			"type": "string",
+			"default": "list",
+			"enum": ["list", "compact"]
+		},
+		"dateFormat": {
+			"type": "string",
+			"default": "F j, Y"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": ["wide", "full"],
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"spacing": {
+			"padding": true,
+			"margin": ["top", "bottom"]
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		}
+	}
+}
