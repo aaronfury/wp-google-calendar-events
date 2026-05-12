@@ -6,14 +6,14 @@
  * Handles: line unfolding, property parameters, DATE and DATETIME value types,
  * TZID-qualified datetimes, UTC datetimes, and ICS text escaping.
  *
- * @package GCalEvents
+ * @package WP_Google_Calendar_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class GCalEvents_ICS_Parser {
+class WP_GCalEvents_ICS_Parser {
 
 	/**
 	 * Parse raw ICS file content into an array of normalised event arrays.

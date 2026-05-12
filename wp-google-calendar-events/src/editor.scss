@@ -9,7 +9,7 @@
 // ServerSideRender loading placeholder
 // ---------------------------------------------------------------------------
 
-.gcal-events-ssr-loading {
+.wp-gcal-events-ssr-loading {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -29,7 +29,7 @@
 // Empty state placeholder (no credentials entered yet)
 // ---------------------------------------------------------------------------
 
-.gcal-events-ssr-empty {
+.wp-gcal-events-ssr-empty {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -58,7 +58,7 @@
 // Editor wrapper (applied via useBlockProps)
 // ---------------------------------------------------------------------------
 
-.gcal-events-editor-wrapper {
+.wp-gcal-events-editor-wrapper {
 	// Prevent the editor canvas from inheriting overly-tight line-height.
 	line-height: 1.5;
 }
@@ -67,7 +67,7 @@
 // API key security notice (rendered inside InspectorControls)
 // ---------------------------------------------------------------------------
 
-.gcal-events-key-notice {
+.wp-gcal-events-key-notice {
 	margin-top: 0.5em;
 
 	.components-notice__content {
@@ -79,7 +79,7 @@
 // Adjust filter-note paragraph to match component help-text style
 // ---------------------------------------------------------------------------
 
-.gcal-events-filter-note.components-base-control__help {
+.wp-gcal-events-filter-note.components-base-control__help {
 	margin-top: 0;
 	font-style: italic;
 }

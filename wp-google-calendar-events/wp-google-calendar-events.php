@@ -1,19 +1,19 @@
 <?php
 /**
- * Plugin Name:       Google Calendar Event List with Filter
- * Plugin URI:        https://github.com/aaronfury/google-calendar-with-filter
- * Description:       Display events from Google Calendar or a public ICS file in a customizable Gutenberg block, the ability to filter the displayed events
+ * Plugin Name:       WP Google Calendar Event List
+ * Plugin URI:        https://github.com/aaronfury/wp-google-calendar-events
+ * Description:       Display events from Google Calendar or a public ICS file in a customizable Gutenberg block, with the ability to filter the displayed events
  * Version:           1.0.0
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Aaron Fury
- * Author URI:        https://acordis.co
+ * Author URI:        https://github.com/aaronfury
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       gcalfilter
+ * Text Domain:       wp-gcal-events
  * Domain Path:       /languages
  *
- * @package GCalEventsWithFilter
+ * @package WP_Google_Calendar_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -23,16 +23,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-define( 'GCAL_EVENTS_VERSION',    '1.0.0' );
-define( 'GCAL_EVENTS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
-define( 'GCAL_EVENTS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'GCAL_EVENTS_BLOCK_NAME', 'gcal-events/google-calendar-event-list' );
+define( 'WP_GCAL_EVENTS_VERSION',    '1.0.0' );
+define( 'WP_GCAL_EVENTS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+define( 'WP_GCAL_EVENTS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+define( 'WP_GCAL_EVENTS_BLOCK_NAME', 'wp-gcal-events/wp-google-calendar-events' );
 
 // ---------------------------------------------------------------------------
 // Includes
 // ---------------------------------------------------------------------------
-require_once GCAL_EVENTS_PLUGIN_DIR . 'includes/class-ics-parser.php';
-require_once GCAL_EVENTS_PLUGIN_DIR . 'includes/class-calendar-fetcher.php';
+require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/class-ics-parser.php';
+require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/class-calendar-fetcher.php';
 
 // ---------------------------------------------------------------------------
 // Block Registration
@@ -41,31 +41,31 @@ require_once GCAL_EVENTS_PLUGIN_DIR . 'includes/class-calendar-fetcher.php';
 /**
  * Register the Gutenberg block type using metadata from build/block.json.
  */
-function gcal_events_register_block() {
+function wp_gcal_events_register_block() {
 	if ( ! function_exists( 'register_block_type' ) ) {
 		return;
 	}
 
 	register_block_type(
-		GCAL_EVENTS_PLUGIN_DIR . 'build',
+		WP_GCAL_EVENTS_PLUGIN_DIR . 'build',
 		array(
-			'render_callback' => 'gcal_events_render_block',
+			'render_callback' => 'wp_gcal_events_render_block',
 		)
 	);
 }
-add_action( 'init', 'gcal_events_register_block' );
+add_action( 'init', 'wp_gcal_events_register_block' );
 
 /**
  * Load plugin text domain for i18n.
  */
-function gcal_events_load_textdomain() {
+function wp_gcal_events_load_textdomain() {
 	load_plugin_textdomain(
-		'gcalfilter',
+		'wp-gcal-events',
 		false,
 		dirname( plugin_basename( __FILE__ ) ) . '/languages'
 	);
 }
-add_action( 'init', 'gcal_events_load_textdomain' );
+add_action( 'init', 'wp_gcal_events_load_textdomain' );
 
 // ---------------------------------------------------------------------------
 // Block Render Callback
@@ -83,7 +83,7 @@ add_action( 'init', 'gcal_events_load_textdomain' );
  * @param string $content    Inner block content (unused for dynamic blocks).
  * @return string            Rendered HTML markup.
  */
-function gcal_events_render_block( $attributes, $content ) {
+function wp_gcal_events_render_block( $attributes, $content ) {
 
 	// --- Merge with defaults ---
 	$defaults = array(
@@ -137,8 +137,8 @@ function gcal_events_render_block( $attributes, $content ) {
 	// --- Validate required configuration ---
 	if ( 'api' === $source_type && ( empty( $calendar_id ) || empty( $api_key ) ) ) {
 		if ( current_user_can( 'edit_posts' ) ) {
-			return gcal_events_render_setup_notice(
-				__( 'Google Calendar Events: Open the block settings panel and enter your Calendar ID and API Key.', 'gcal-events' )
+			return wp_gcal_events_render_setup_notice(
+				__( 'Google Calendar Events: Open the block settings panel and enter your Calendar ID and API Key.', 'wp-gcal-events' )
 			);
 		}
 		return '';
@@ -146,22 +146,22 @@ function gcal_events_render_block( $attributes, $content ) {
 
 	if ( 'ics' === $source_type && empty( $ics_url ) ) {
 		if ( current_user_can( 'edit_posts' ) ) {
-			return gcal_events_render_setup_notice(
-				__( 'Google Calendar Events: Open the block settings panel and enter your ICS file URL.', 'gcal-events' )
+			return wp_gcal_events_render_setup_notice(
+				__( 'Google Calendar Events: Open the block settings panel and enter your ICS file URL.', 'wp-gcal-events' )
 			);
 		}
 		return '';
 	}
 
 	// --- Build a deterministic cache key (does NOT leak the key on output) ---
-	$cache_key = 'gcal_events_' . md5(
+	$cache_key = 'wp_gcal_events_' . md5(
 		$source_type . '|' . $ics_url . '|' . $calendar_id . '|' . $api_key . '|' . (int) $show_past
 	);
 
 	$events = get_transient( $cache_key );
 
 	if ( false === $events ) {
-		$fetcher = new GCalEvents_Calendar_Fetcher();
+		$fetcher = new WP_GCalEvents_Calendar_Fetcher();
 
 		if ( 'api' === $source_type ) {
 			$result = $fetcher->fetch_from_api(
@@ -180,7 +180,7 @@ function gcal_events_render_block( $attributes, $content ) {
 		}
 
 		if ( isset( $result['error'] ) ) {
-			return gcal_events_render_error( $result['error'] );
+			return wp_gcal_events_render_error( $result['error'] );
 		}
 
 		$events = ! empty( $result['events'] ) ? $result['events'] : array();
@@ -191,29 +191,29 @@ function gcal_events_render_block( $attributes, $content ) {
 		 * @param int    $duration    Cache duration. Default 900 (15 minutes).
 		 * @param string $source_type 'api' or 'ics'.
 		 */
-		$cache_duration = (int) apply_filters( 'gcal_events_cache_duration', 15 * MINUTE_IN_SECONDS, $source_type );
+		$cache_duration = (int) apply_filters( 'wp_gcal_events_cache_duration', 15 * MINUTE_IN_SECONDS, $source_type );
 		set_transient( $cache_key, $events, $cache_duration );
 	}
 
 	// --- Apply per-field event filtering ---
 	if ( $enable_filter && ! empty( $filter_text ) ) {
-		$fetcher = isset( $fetcher ) ? $fetcher : new GCalEvents_Calendar_Fetcher();
+		$fetcher = isset( $fetcher ) ? $fetcher : new WP_GCalEvents_Calendar_Fetcher();
 		$events  = $fetcher->filter_events( $events, $filter_text, $filter_field, $exact_match );
 	}
 
 	// --- Prepare events for output (formatted dates, export URLs) ---
 	$prepared_events = array();
 	foreach ( $events as $event ) {
-		$prepared = gcal_events_prepare_event( $event, $display );
+		$prepared = wp_gcal_events_prepare_event( $event, $display );
 		if ( $prepared ) {
 			$prepared_events[] = $prepared;
 		}
 	}
 
 	// --- Generate a unique ID for this block instance ---
-	$block_id = 'gcal-block-' . substr( md5( uniqid( 'gcal', true ) ), 0, 8 );
+	$block_id = 'wp-gcal-block-' . substr( md5( uniqid( 'wp-gcal', true ) ), 0, 8 );
 
-	return gcal_events_build_block_html( $prepared_events, $display, $block_id );
+	return wp_gcal_events_build_block_html( $prepared_events, $display, $block_id );
 }
 
 // ---------------------------------------------------------------------------
@@ -230,7 +230,7 @@ function gcal_events_render_block( $attributes, $content ) {
  * @param array $display Display settings.
  * @return array|null    Output-ready event array, or null if the event is invalid.
  */
-function gcal_events_prepare_event( $event, $display ) {
+function wp_gcal_events_prepare_event( $event, $display ) {
 	if ( empty( $event['start_timestamp'] ) ) {
 		return null;
 	}
@@ -275,9 +275,9 @@ function gcal_events_prepare_event( $event, $display ) {
 		'monthYear'   => $month_year,
 		'startICS'    => $start_ics,
 		'endICS'      => $end_ics,
-		'googleUrl'   => gcal_events_google_calendar_url( $title, $start_ics, $end_ics_google, $desc, $location, $all_day ),
-		'outlookUrl'  => gcal_events_outlook_url( $title, $start_ts, $end_ts, $desc, $location, $all_day ),
-		'yahooUrl'    => gcal_events_yahoo_url( $title, $start_ics, $end_ics, $desc, $location ),
+		'googleUrl'   => wp_gcal_events_google_calendar_url( $title, $start_ics, $end_ics_google, $desc, $location, $all_day ),
+		'outlookUrl'  => wp_gcal_events_outlook_url( $title, $start_ts, $end_ts, $desc, $location, $all_day ),
+		'yahooUrl'    => wp_gcal_events_yahoo_url( $title, $start_ics, $end_ics, $desc, $location ),
 	);
 }
 
@@ -296,7 +296,7 @@ function gcal_events_prepare_event( $event, $display ) {
  * @param bool   $all_day     Whether the event is all-day.
  * @return string             Full URL.
  */
-function gcal_events_google_calendar_url( $title, $start_ics, $end_ics, $description, $location, $all_day = false ) {
+function wp_gcal_events_google_calendar_url( $title, $start_ics, $end_ics, $description, $location, $all_day = false ) {
 	$params = array(
 		'action'   => 'TEMPLATE',
 		'text'     => $title,
@@ -319,7 +319,7 @@ function gcal_events_google_calendar_url( $title, $start_ics, $end_ics, $descrip
  * @param bool   $all_day     Whether the event is all-day.
  * @return string             Full URL.
  */
-function gcal_events_outlook_url( $title, $start_ts, $end_ts, $description, $location, $all_day = false ) {
+function wp_gcal_events_outlook_url( $title, $start_ts, $end_ts, $description, $location, $all_day = false ) {
 	if ( $all_day ) {
 		$start_fmt = gmdate( 'Y-m-d', $start_ts );
 		$end_fmt   = gmdate( 'Y-m-d', $end_ts );
@@ -355,7 +355,7 @@ function gcal_events_outlook_url( $title, $start_ts, $end_ts, $description, $loc
  * @param string $location    Event location.
  * @return string             Full URL.
  */
-function gcal_events_yahoo_url( $title, $start_ics, $end_ics, $description, $location ) {
+function wp_gcal_events_yahoo_url( $title, $start_ics, $end_ics, $description, $location ) {
 	$params = array(
 		'v'      => '60',
 		'title'  => $title,
@@ -387,7 +387,7 @@ function gcal_events_yahoo_url( $title, $start_ics, $end_ics, $description, $loc
  * @param string $block_id Unique block instance identifier.
  * @return string          Full HTML markup.
  */
-function gcal_events_build_block_html( $events, $display, $block_id ) {
+function wp_gcal_events_build_block_html( $events, $display, $block_id ) {
 
 	if ( empty( $events ) ) {
 		return sprintf(
@@ -395,27 +395,27 @@ function gcal_events_build_block_html( $events, $display, $block_id ) {
 			. '<p class="gcal-events-no-events">%s</p>'
 			. '</div>',
 			esc_attr( $block_id ),
-			esc_html__( 'No upcoming events found.', 'gcal-events' )
+			esc_html__( 'No upcoming events found.', 'wp-gcal-events' )
 		);
 	}
 
-	$layout_class = 'gcal-events-block--' . esc_attr( $display['layoutStyle'] );
+	$layout_class = 'wp-gcal-events-block--' . esc_attr( $display['layoutStyle'] );
 
 	// i18n strings passed to JS (no sensitive data).
 	$i18n = array(
-		'allMonths'    => __( 'All months', 'gcal-events' ),
-		'jumpToMonth'  => __( 'Jump to month:', 'gcal-events' ),
-		'prevPage'     => __( '← Previous', 'gcal-events' ),
-		'nextPage'     => __( 'Next →', 'gcal-events' ),
-		'page'         => __( 'Page', 'gcal-events' ),
-		'of'           => __( 'of', 'gcal-events' ),
-		'downloadICS'  => __( 'Download .ics', 'gcal-events' ),
-		'addToGoogle'  => __( 'Google Calendar', 'gcal-events' ),
-		'addToOutlook' => __( 'Outlook', 'gcal-events' ),
-		'addToYahoo'   => __( 'Yahoo Calendar', 'gcal-events' ),
-		'allDay'       => __( 'All Day', 'gcal-events' ),
-		'noEvents'     => __( 'No events found for this period.', 'gcal-events' ),
-		'addToCalendar'=> __( 'Add to calendar:', 'gcal-events' ),
+		'allMonths'    => __( 'All months', 'wp-gcal-events' ),
+		'jumpToMonth'  => __( 'Jump to month:', 'wp-gcal-events' ),
+		'prevPage'     => __( '← Previous', 'wp-gcal-events' ),
+		'nextPage'     => __( 'Next →', 'wp-gcal-events' ),
+		'page'         => __( 'Page', 'wp-gcal-events' ),
+		'of'           => __( 'of', 'wp-gcal-events' ),
+		'downloadICS'  => __( 'Download .ics', 'wp-gcal-events' ),
+		'addToGoogle'  => __( 'Google Calendar', 'wp-gcal-events' ),
+		'addToOutlook' => __( 'Outlook', 'wp-gcal-events' ),
+		'addToYahoo'   => __( 'Yahoo Calendar', 'wp-gcal-events' ),
+		'allDay'       => __( 'All Day', 'wp-gcal-events' ),
+		'noEvents'     => __( 'No events found for this period.', 'wp-gcal-events' ),
+		'addToCalendar'=> __( 'Add to calendar:', 'wp-gcal-events' ),
 	);
 
 	/*
@@ -433,7 +433,7 @@ function gcal_events_build_block_html( $events, $display, $block_id ) {
 
 	ob_start();
 	?>
-	<div class="gcal-events-block <?php echo esc_attr( $layout_class ); ?>"
+	<div class="wp-gcal-events-block <?php echo esc_attr( $layout_class ); ?>"
 		 id="<?php echo esc_attr( $block_id ); ?>"
 		 data-block-id="<?php echo esc_attr( $block_id ); ?>"
 		 data-events-per-page="<?php echo esc_attr( $display['eventsPerPage'] ); ?>">
@@ -450,8 +450,8 @@ function gcal_events_build_block_html( $events, $display, $block_id ) {
 		</script>
 
 		<?php // Month navigation — populated by frontend JS. ?>
-		<nav class="gcal-events-month-nav" aria-label="<?php esc_attr_e( 'Jump to month', 'gcal-events' ); ?>">
-			<div class="gcal-events-month-selector"></div>
+		<nav class="wp-gcal-events-month-nav" aria-label="<?php esc_attr_e( 'Jump to month', 'wp-gcal-events' ); ?>">
+			<div class="wp-gcal-events-month-selector"></div>
 		</nav>
 
 		<?php
@@ -462,16 +462,16 @@ function gcal_events_build_block_html( $events, $display, $block_id ) {
 		 * If JavaScript is unavailable, this remains as the fully-visible fallback.
 		 */
 		?>
-		<div class="gcal-events-static-container">
-			<?php echo gcal_events_render_static_list( $events, $display ); ?>
+		<div class="wp-gcal-events-static-container">
+			<?php echo wp_gcal_events_render_static_list( $events, $display ); ?>
 		</div>
 
 		<?php // Dynamic (JS-rendered) container — hidden until JS takes over. ?>
-		<div class="gcal-events-dynamic-container" style="display:none;" aria-live="polite" aria-atomic="true"></div>
+		<div class="wp-gcal-events-dynamic-container" style="display:none;" aria-live="polite" aria-atomic="true"></div>
 
 		<?php // Pagination controls — populated by frontend JS. ?>
-		<nav class="gcal-events-pagination-nav" aria-label="<?php esc_attr_e( 'Events pagination', 'gcal-events' ); ?>">
-			<div class="gcal-events-pagination"></div>
+		<nav class="wp-gcal-events-pagination-nav" aria-label="<?php esc_attr_e( 'Events pagination', 'wp-gcal-events' ); ?>">
+			<div class="wp-gcal-events-pagination"></div>
 		</nav>
 
 	</div>
@@ -486,14 +486,14 @@ function gcal_events_build_block_html( $events, $display, $block_id ) {
  * @param array $display Display settings.
  * @return string        HTML <ul> list.
  */
-function gcal_events_render_static_list( $events, $display ) {
+function wp_gcal_events_render_static_list( $events, $display ) {
 	if ( empty( $events ) ) {
-		return '<p class="gcal-events-no-events">' . esc_html__( 'No upcoming events.', 'gcal-events' ) . '</p>';
+		return '<p class="wp-gcal-events-no-events">' . esc_html__( 'No upcoming events.', 'wp-gcal-events' ) . '</p>';
 	}
 
-	$html = '<ul class="gcal-events-list" role="list">';
+	$html = '<ul class="wp-gcal-events-list" role="list">';
 	foreach ( $events as $index => $event ) {
-		$html .= gcal_events_render_event_item( $event, $display, $index );
+		$html .= wp_gcal_events_render_event_item( $event, $display, $index );
 	}
 	$html .= '</ul>';
 
@@ -508,7 +508,7 @@ function gcal_events_render_static_list( $events, $display ) {
  * @param int   $index   Zero-based event index (used by JS for ICS lookup).
  * @return string        HTML <li> markup.
  */
-function gcal_events_render_event_item( $event, $display, $index = 0 ) {
+function wp_gcal_events_render_event_item( $event, $display, $index = 0 ) {
 	// Extract values with safe defaults.
 	$title       = $event['title']      ?? '';
 	$description = $event['description'] ?? '';
@@ -525,33 +525,33 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 
 	ob_start();
 	?>
-	<li class="gcal-events-item"
+	<li class="wp-gcal-events-item"
 		data-month="<?php echo esc_attr( $month_year ); ?>"
 		data-index="<?php echo esc_attr( $index ); ?>">
 
 		<?php if ( 'compact' === $display['layoutStyle'] && $display['showDate'] && $start_ts ) : ?>
-		<div class="gcal-events-date-badge" aria-hidden="true">
-			<span class="gcal-events-date-badge__month"><?php echo esc_html( wp_date( 'M', $start_ts ) ); ?></span>
-			<span class="gcal-events-date-badge__day"><?php echo esc_html( wp_date( 'j', $start_ts ) ); ?></span>
+		<div class="wp-gcal-events-date-badge" aria-hidden="true">
+			<span class="wp-gcal-events-date-badge__month"><?php echo esc_html( wp_date( 'M', $start_ts ) ); ?></span>
+			<span class="wp-gcal-events-date-badge__day"><?php echo esc_html( wp_date( 'j', $start_ts ) ); ?></span>
 		</div>
 		<?php endif; ?>
 
-		<div class="gcal-events-item-content">
+		<div class="wp-gcal-events-item-content">
 
-			<div class="gcal-events-item-header">
+			<div class="wp-gcal-events-item-header">
 
 				<?php if ( $display['showTitle'] && '' !== $title ) : ?>
-				<h3 class="gcal-events-title"><?php echo esc_html( $title ); ?></h3>
+				<h3 class="wp-gcal-events-title"><?php echo esc_html( $title ); ?></h3>
 				<?php endif; ?>
 
 				<?php if ( $display['showDate'] || $display['showTime'] ) : ?>
-				<div class="gcal-events-datetime">
+				<div class="wp-gcal-events-datetime">
 
 					<?php if ( $display['showDate'] && '' !== $start_date ) : ?>
-					<span class="gcal-events-date">
+					<span class="wp-gcal-events-date">
 						<?php
 						// Inline SVG calendar icon (decorative).
-						echo '<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>';
+						echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>';
 						echo esc_html( $start_date );
 						?>
 					</span>
@@ -559,16 +559,16 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 
 					<?php if ( $display['showTime'] ) : ?>
 						<?php if ( $all_day ) : ?>
-						<span class="gcal-events-time gcal-events-time--all-day">
+						<span class="wp-gcal-events-time wp-gcal-events-time--all-day">
 							<?php esc_html_e( 'All Day', 'gcal-events' ); ?>
 						</span>
 						<?php elseif ( '' !== $start_time ) : ?>
-						<span class="gcal-events-time">
+						<span class="wp-gcal-events-time">
 							<?php
-							echo '<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>';
+							echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>';
 							echo esc_html( $start_time );
 							if ( '' !== $end_time && $end_time !== $start_time ) {
-								echo '<span class="gcal-events-time-sep" aria-hidden="true"> – </span>';
+								echo '<span class="wp-gcal-events-time-sep" aria-hidden="true"> – </span>';
 								echo esc_html( $end_time );
 							}
 							?>
@@ -579,22 +579,22 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				</div>
 				<?php endif; ?>
 
-			</div><!-- .gcal-events-item-header -->
+			</div><!-- .wp-gcal-events-item-header -->
 
 			<?php if ( ( $display['showLocation'] && '' !== $location ) || ( $display['showDescription'] && '' !== $description ) ) : ?>
-			<div class="gcal-events-item-body">
+			<div class="wp-gcal-events-item-body">
 
 				<?php if ( $display['showLocation'] && '' !== $location ) : ?>
-				<div class="gcal-events-location">
+				<div class="wp-gcal-events-location">
 					<?php
-					echo '<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
+					echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
 					echo esc_html( $location );
 					?>
 				</div>
 				<?php endif; ?>
 
 				<?php if ( $display['showDescription'] && '' !== $description ) : ?>
-				<div class="gcal-events-description">
+				<div class="wp-gcal-events-description">
 					<?php
 					// Allow only safe inline elements; newlines become <br>.
 					echo wp_kses(
@@ -605,17 +605,17 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				</div>
 				<?php endif; ?>
 
-			</div><!-- .gcal-events-item-body -->
+			</div><!-- .wp-gcal-events-item-body -->
 			<?php endif; ?>
 
 			<?php // Export / RSVP action buttons. ?>
-			<div class="gcal-events-item-actions">
+			<div class="wp-gcal-events-item-actions">
 
-				<span class="gcal-events-actions-label"><?php esc_html_e( 'Add to calendar:', 'gcal-events' ); ?></span>
+				<span class="wp-gcal-events-actions-label"><?php esc_html_e( 'Add to calendar:', 'gcal-events' ); ?></span>
 
 				<?php if ( ! empty( $google_url ) ) : ?>
 				<a href="<?php echo esc_url( $google_url ); ?>"
-				   class="gcal-events-btn gcal-events-btn--google"
+				   class="wp-gcal-events-btn wp-gcal-events-btn--google"
 				   target="_blank"
 				   rel="noopener noreferrer"
 				   aria-label="<?php echo esc_attr( sprintf(
@@ -623,7 +623,7 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				   	__( 'Add "%s" to Google Calendar (opens in new tab)', 'gcal-events' ),
 				   	$title
 				   ) ); ?>">
-					<svg class="gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
+					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
 						<path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
 					</svg>
 					<?php esc_html_e( 'Google', 'gcal-events' ); ?>
@@ -632,7 +632,7 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 
 				<?php if ( ! empty( $outlook_url ) ) : ?>
 				<a href="<?php echo esc_url( $outlook_url ); ?>"
-				   class="gcal-events-btn gcal-events-btn--outlook"
+				   class="wp-gcal-events-btn wp-gcal-events-btn--outlook"
 				   target="_blank"
 				   rel="noopener noreferrer"
 				   aria-label="<?php echo esc_attr( sprintf(
@@ -640,7 +640,7 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				   	__( 'Add "%s" to Outlook Calendar (opens in new tab)', 'gcal-events' ),
 				   	$title
 				   ) ); ?>">
-					<svg class="gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
+					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
 						<path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
 					</svg>
 					<?php esc_html_e( 'Outlook', 'gcal-events' ); ?>
@@ -649,7 +649,7 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 
 				<?php if ( ! empty( $yahoo_url ) ) : ?>
 				<a href="<?php echo esc_url( $yahoo_url ); ?>"
-				   class="gcal-events-btn gcal-events-btn--yahoo"
+				   class="wp-gcal-events-btn wp-gcal-events-btn--yahoo"
 				   target="_blank"
 				   rel="noopener noreferrer"
 				   aria-label="<?php echo esc_attr( sprintf(
@@ -657,7 +657,7 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				   	__( 'Add "%s" to Yahoo Calendar (opens in new tab)', 'gcal-events' ),
 				   	$title
 				   ) ); ?>">
-					<svg class="gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
+					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
 						<path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/>
 					</svg>
 					<?php esc_html_e( 'Yahoo', 'gcal-events' ); ?>
@@ -674,22 +674,22 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
 				 */
 				?>
 				<button type="button"
-				        class="gcal-events-btn gcal-events-btn--ics gcal-events-ics-trigger"
+				        class="wp-gcal-events-btn wp-gcal-events-btn--ics wp-gcal-events-ics-trigger"
 				        data-event-index="<?php echo esc_attr( $index ); ?>"
 				        aria-label="<?php echo esc_attr( sprintf(
 				        	/* translators: %s: event title */
 				        	__( 'Download "%s" as an .ics calendar file', 'gcal-events' ),
 				        	$title
 				        ) ); ?>">
-					<svg class="gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
+					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
 						<path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
 					</svg>
 					<?php esc_html_e( '.ics', 'gcal-events' ); ?>
 				</button>
 
-			</div><!-- .gcal-events-item-actions -->
+			</div><!-- .wp-gcal-events-item-actions -->
 
-		</div><!-- .gcal-events-item-content -->
+		</div><!-- .wp-gcal-events-item-content -->
 
 	</li>
 	<?php
@@ -706,10 +706,10 @@ function gcal_events_render_event_item( $event, $display, $index = 0 ) {
  * @param string $message Notice text.
  * @return string         HTML notice markup.
  */
-function gcal_events_render_setup_notice( $message ) {
+function wp_gcal_events_render_setup_notice( $message ) {
 	return sprintf(
-		'<div class="gcal-events-block gcal-events-block--notice" role="note">'
-		. '<p class="gcal-events-notice-message">%s</p>'
+		'<div class="wp-gcal-events-block wp-gcal-events-block--notice" role="note">'
+		. '<p class="wp-gcal-events-notice-message">%s</p>'
 		. '</div>',
 		esc_html( $message )
 	);
@@ -721,10 +721,10 @@ function gcal_events_render_setup_notice( $message ) {
  * @param string $message Error text.
  * @return string         HTML error markup.
  */
-function gcal_events_render_error( $message ) {
+function wp_gcal_events_render_error( $message ) {
 	return sprintf(
-		'<div class="gcal-events-block gcal-events-block--error" role="alert">'
-		. '<p class="gcal-events-error-message">%s</p>'
+		'<div class="wp-gcal-events-block wp-gcal-events-block--error" role="alert">'
+		. '<p class="wp-gcal-events-error-message">%s</p>'
 		. '</div>',
 		esc_html( $message )
 	);

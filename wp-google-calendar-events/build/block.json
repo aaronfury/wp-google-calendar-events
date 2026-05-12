@@ -1,9 +1,9 @@
 {
   "$schema": "https://schemas.wp.org/trunk/block.json",
   "apiVersion": 3,
-  "name": "gcal-events/calendar-events",
+  "name": "wp-gcal-events/calendar-events",
   "version": "1.0.0",
-  "title": "Calendar Events",
+  "title": "WP Google Calendar Events",
   "category": "widgets",
   "icon": "calendar-alt",
   "description": "Display upcoming events from Google Calendar or a public ICS file, with per-event export links for Google Calendar, Outlook, Yahoo Calendar, and ICS download.",
@@ -14,7 +14,7 @@
     "ics",
     "schedule"
   ],
-  "textdomain": "gcal-events",
+  "textdomain": "wp-gcal-events",
   "editorScript": "file:./index.js",
   "editorStyle": "file:./index.css",
   "style": "file:./frontend.css",

@@ -15,14 +15,14 @@
  *   start_timestamp int     Unix timestamp of the event start.
  *   end_timestamp   int     Unix timestamp of the event end.
  *
- * @package GCalEvents
+ * @package WP_Google_Calendar_Events
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class GCalEvents_Calendar_Fetcher {
+class WP_GCalEvents_Calendar_Fetcher {
 
 	// ---------------------------------------------------------------------------
 	// Public API
@@ -175,7 +175,7 @@ class GCalEvents_Calendar_Fetcher {
 			return array( 'error' => __( 'The URL does not appear to contain a valid iCalendar (ICS) file.', 'gcal-events' ) );
 		}
 
-		$parser        = new GCalEvents_ICS_Parser();
+		$parser        = new WP_GCalEvents_ICS_Parser();
 		$all_events    = $parser->parse( $body );
 		$show_past     = ! empty( $args['show_past'] );
 		$now           = time();

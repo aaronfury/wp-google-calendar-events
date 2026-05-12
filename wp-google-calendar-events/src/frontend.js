@@ -24,8 +24,8 @@ import './style.scss';
  * Find every calendar block on the page and initialise it.
  */
 function initAllBlocks() {
-	document.querySelectorAll( '.gcal-events-block' ).forEach( ( container ) => {
-		new GCalEventsBlock( container );
+	document.querySelectorAll( '.wp-gcal-events-block' ).forEach( ( container ) => {
+		new WPGCalEventsBlock( container );
 	} );
 }
 
@@ -39,9 +39,9 @@ if ( document.readyState === 'loading' ) {
 // GCalEventsBlock class
 // ---------------------------------------------------------------------------
 
-class GCalEventsBlock {
+class WPGCalEventsBlock {
 	/**
-	 * @param {HTMLElement} container The .gcal-events-block wrapper element.
+	 * @param {HTMLElement} container The .wp-gcal-events-block wrapper element.
 	 */
 	constructor( container ) {
 		this.container   = container;
@@ -61,13 +61,13 @@ class GCalEventsBlock {
 	// -------------------------------------------------------------------------
 
 	_init() {
-		const dataEl = this.container.querySelector( '.gcal-events-data' );
+		const dataEl = this.container.querySelector( '.wp-gcal-events-data' );
 		if ( ! dataEl ) return;
 
 		try {
 			this.data = JSON.parse( dataEl.textContent );
 		} catch ( err ) {
-			console.error( '[GCalEvents] Failed to parse JSON payload:', err );
+			console.error( '[WP-Google-Calendar-Events] Failed to parse JSON payload:', err );
 			return;
 		}
 
@@ -79,8 +79,8 @@ class GCalEventsBlock {
 		if ( this.events.length === 0 ) return;
 
 		// Hide the static (PHP-rendered) list and show the dynamic container.
-		const staticContainer  = this.container.querySelector( '.gcal-events-static-container' );
-		const dynamicContainer = this.container.querySelector( '.gcal-events-dynamic-container' );
+		const staticContainer  = this.container.querySelector( '.wp-gcal-events-static-container' );
+		const dynamicContainer = this.container.querySelector( '.wp-gcal-events-dynamic-container' );
 
 		if ( staticContainer )  staticContainer.style.display  = 'none';
 		if ( dynamicContainer ) dynamicContainer.style.display = '';
@@ -102,7 +102,7 @@ class GCalEventsBlock {
 		const months = this._getUniqueMonths();
 		if ( months.length < 2 ) return; // Not worth showing if only one month.
 
-		const selector = this.container.querySelector( '.gcal-events-month-selector' );
+		const selector = this.container.querySelector( '.wp-gcal-events-month-selector' );
 		if ( ! selector ) return;
 
 		const labelId = `${ this.data.blockId }-month-label`;
@@ -115,7 +115,7 @@ class GCalEventsBlock {
 
 		const select = document.createElement( 'select' );
 		select.id          = selectId;
-		select.className   = 'gcal-events-month-select';
+		select.className   = 'wp-gcal-events-month-select';
 		select.setAttribute( 'aria-labelledby', labelId );
 
 		// "All months" option.
@@ -159,8 +159,8 @@ class GCalEventsBlock {
 	/**
 	 * Format a 'YYYY-MM' string for display as "Month YYYY".
 	 *
-	 * @param   {string} monthYear  e.g. "2024-03"
-	 * @returns {string}            e.g. "March 2024"
+	 * @param   {string} monthYear  e.g. "2026-06"
+	 * @returns {string}            e.g. "June 2026"
 	 */
 	_formatMonthYear( monthYear ) {
 		const [ year, month ] = monthYear.split( '-' );
@@ -198,14 +198,14 @@ class GCalEventsBlock {
 		const end        = start + this.eventsPerPage;
 		const pageEvents = this.filtered.slice( start, end );
 
-		const dynamicContainer = this.container.querySelector( '.gcal-events-dynamic-container' );
+		const dynamicContainer = this.container.querySelector( '.wp-gcal-events-dynamic-container' );
 		if ( ! dynamicContainer ) return;
 
 		dynamicContainer.innerHTML = '';
 
 		if ( pageEvents.length === 0 ) {
 			const msg    = document.createElement( 'p' );
-			msg.className = 'gcal-events-no-events';
+			msg.className = 'wp-gcal-events-no-events';
 			msg.textContent = this.i18n.noEvents || 'No events found for this period.';
 			dynamicContainer.appendChild( msg );
 		} else {
@@ -228,7 +228,7 @@ class GCalEventsBlock {
 	 */
 	_buildEventList( events ) {
 		const ul       = document.createElement( 'ul' );
-		ul.className   = 'gcal-events-list';
+		ul.className   = 'wp-gcal-events-list';
 		ul.setAttribute( 'role', 'list' );
 
 		events.forEach( ( event ) => {
@@ -248,24 +248,24 @@ class GCalEventsBlock {
 		const s     = this.settings; // Display settings shorthand.
 		const i18n  = this.i18n;
 		const li    = document.createElement( 'li' );
-		li.className = 'gcal-events-item';
+		li.className = 'wp-gcal-events-item';
 		li.setAttribute( 'data-month', event.monthYear || '' );
 		li.setAttribute( 'data-index', event.index != null ? event.index : '' );
 
 		// --- Compact layout date badge ---
 		if ( 'compact' === s.layoutStyle && s.showDate && event.startTs ) {
 			const badge   = document.createElement( 'div' );
-			badge.className = 'gcal-events-date-badge';
+			badge.className = 'wp-gcal-events-date-badge';
 			badge.setAttribute( 'aria-hidden', 'true' );
 
 			const d = new Date( event.startTs * 1000 );
 
 			const mSpan        = document.createElement( 'span' );
-			mSpan.className    = 'gcal-events-date-badge__month';
+			mSpan.className    = 'wp-gcal-events-date-badge__month';
 			mSpan.textContent  = d.toLocaleDateString( undefined, { month: 'short' } );
 
 			const dSpan        = document.createElement( 'span' );
-			dSpan.className    = 'gcal-events-date-badge__day';
+			dSpan.className    = 'wp-gcal-events-date-badge__day';
 			dSpan.textContent  = d.getDate();
 
 			badge.appendChild( mSpan );
@@ -275,26 +275,26 @@ class GCalEventsBlock {
 
 		// --- Item content wrapper ---
 		const content   = document.createElement( 'div' );
-		content.className = 'gcal-events-item-content';
+		content.className = 'wp-gcal-events-item-content';
 
 		// --- Header: title + datetime ---
 		const header    = document.createElement( 'div' );
-		header.className = 'gcal-events-item-header';
+		header.className = 'wp-gcal-events-item-header';
 
 		if ( s.showTitle && event.title ) {
 			const h3       = document.createElement( 'h3' );
-			h3.className   = 'gcal-events-title';
+			h3.className   = 'wp-gcal-events-title';
 			h3.textContent = event.title;
 			header.appendChild( h3 );
 		}
 
 		if ( s.showDate || s.showTime ) {
 			const dtRow      = document.createElement( 'div' );
-			dtRow.className  = 'gcal-events-datetime';
+			dtRow.className  = 'wp-gcal-events-datetime';
 
 			if ( s.showDate && event.startDate ) {
 				const dateSpan = document.createElement( 'span' );
-				dateSpan.className = 'gcal-events-date';
+				dateSpan.className = 'wp-gcal-events-date';
 				dateSpan.innerHTML = this._calendarIcon() + this._esc( event.startDate );
 				dtRow.appendChild( dateSpan );
 			}
@@ -302,15 +302,15 @@ class GCalEventsBlock {
 			if ( s.showTime ) {
 				if ( event.allDay ) {
 					const allDaySpan       = document.createElement( 'span' );
-					allDaySpan.className   = 'gcal-events-time gcal-events-time--all-day';
+					allDaySpan.className   = 'wp-gcal-events-time wp-gcal-events-time--all-day';
 					allDaySpan.textContent = i18n.allDay || 'All Day';
 					dtRow.appendChild( allDaySpan );
 				} else if ( event.startTime ) {
 					const timeSpan     = document.createElement( 'span' );
-					timeSpan.className = 'gcal-events-time';
+					timeSpan.className = 'wp-gcal-events-time';
 					let timeHtml = this._clockIcon() + this._esc( event.startTime );
 					if ( event.endTime && event.endTime !== event.startTime ) {
-						timeHtml += `<span class="gcal-events-time-sep" aria-hidden="true"> – </span>${ this._esc( event.endTime ) }`;
+						timeHtml += `<span class="wp-gcal-events-time-sep" aria-hidden="true"> – </span>${ this._esc( event.endTime ) }`;
 					}
 					timeSpan.innerHTML = timeHtml;
 					dtRow.appendChild( timeSpan );
@@ -328,18 +328,18 @@ class GCalEventsBlock {
 
 		if ( hasLocation || hasDescription ) {
 			const body   = document.createElement( 'div' );
-			body.className = 'gcal-events-item-body';
+			body.className = 'wp-gcal-events-item-body';
 
 			if ( hasLocation ) {
 				const locDiv        = document.createElement( 'div' );
-				locDiv.className    = 'gcal-events-location';
+				locDiv.className    = 'wp-gcal-events-location';
 				locDiv.innerHTML    = this._pinIcon() + this._esc( event.location );
 				body.appendChild( locDiv );
 			}
 
 			if ( hasDescription ) {
 				const descDiv       = document.createElement( 'div' );
-				descDiv.className   = 'gcal-events-description';
+				descDiv.className   = 'wp-gcal-events-description';
 				// Convert newlines to <br> and escape HTML.
 				descDiv.innerHTML   = this._esc( event.description ).replace( /\n/g, '<br>' );
 				body.appendChild( descDiv );
@@ -363,10 +363,10 @@ class GCalEventsBlock {
 	_buildActions( event ) {
 		const i18n     = this.i18n;
 		const actions  = document.createElement( 'div' );
-		actions.className = 'gcal-events-item-actions';
+		actions.className = 'wp-gcal-events-item-actions';
 
 		const label        = document.createElement( 'span' );
-		label.className    = 'gcal-events-actions-label';
+		label.className    = 'wp-gcal-events-actions-label';
 		label.textContent  = i18n.addToCalendar || 'Add to calendar:';
 		actions.appendChild( label );
 
@@ -374,7 +374,7 @@ class GCalEventsBlock {
 		if ( event.googleUrl ) {
 			actions.appendChild( this._buildLink(
 				event.googleUrl,
-				'gcal-events-btn gcal-events-btn--google',
+				'wp-gcal-events-btn wp-gcal-events-btn--google',
 				i18n.addToGoogle || 'Google',
 				this._calendarIcon( 13 ),
 				`Add "${ event.title }" to Google Calendar (opens in new tab)`
@@ -385,7 +385,7 @@ class GCalEventsBlock {
 		if ( event.outlookUrl ) {
 			actions.appendChild( this._buildLink(
 				event.outlookUrl,
-				'gcal-events-btn gcal-events-btn--outlook',
+				'wp-gcal-events-btn wp-gcal-events-btn--outlook',
 				i18n.addToOutlook || 'Outlook',
 				this._calendarIcon( 13 ),
 				`Add "${ event.title }" to Outlook Calendar (opens in new tab)`
@@ -396,7 +396,7 @@ class GCalEventsBlock {
 		if ( event.yahooUrl ) {
 			actions.appendChild( this._buildLink(
 				event.yahooUrl,
-				'gcal-events-btn gcal-events-btn--yahoo',
+				'wp-gcal-events-btn wp-gcal-events-btn--yahoo',
 				i18n.addToYahoo || 'Yahoo',
 				this._calendarIcon( 13 ),
 				`Add "${ event.title }" to Yahoo Calendar (opens in new tab)`
@@ -406,7 +406,7 @@ class GCalEventsBlock {
 		// ICS download button (client-side Blob generation).
 		const icsBtn         = document.createElement( 'button' );
 		icsBtn.type          = 'button';
-		icsBtn.className     = 'gcal-events-btn gcal-events-btn--ics gcal-events-ics-trigger';
+		icsBtn.className     = 'wp-gcal-events-btn wp-gcal-events-btn--ics wp-gcal-events-ics-trigger';
 		icsBtn.innerHTML     = this._downloadIcon( 13 ) + this._esc( i18n.downloadICS || '.ics' );
 		icsBtn.setAttribute( 'aria-label', `Download "${ event.title }" as an .ics calendar file` );
 		icsBtn.addEventListener( 'click', () => this._downloadICS( event ) );
@@ -444,7 +444,7 @@ class GCalEventsBlock {
 	 * Build or rebuild the pagination controls.
 	 */
 	_renderPagination() {
-		const paginationEl = this.container.querySelector( '.gcal-events-pagination' );
+		const paginationEl = this.container.querySelector( '.wp-gcal-events-pagination' );
 		if ( ! paginationEl ) return;
 
 		paginationEl.innerHTML = '';
@@ -459,7 +459,7 @@ class GCalEventsBlock {
 		// Previous button.
 		const prevBtn       = document.createElement( 'button' );
 		prevBtn.type        = 'button';
-		prevBtn.className   = 'gcal-events-pagination-prev';
+		prevBtn.className   = 'wp-gcal-events-pagination-prev';
 		prevBtn.textContent = i18n.prevPage || '← Previous';
 		prevBtn.disabled    = this.currentPage === 0;
 		prevBtn.setAttribute( 'aria-label', 'Go to previous page of events' );
@@ -474,7 +474,7 @@ class GCalEventsBlock {
 
 		// Page indicator.
 		const info       = document.createElement( 'span' );
-		info.className   = 'gcal-events-pagination-info';
+		info.className   = 'wp-gcal-events-pagination-info';
 		info.textContent = `${ i18n.page || 'Page' } ${ this.currentPage + 1 } ${ i18n.of || 'of' } ${ totalPages }`;
 		info.setAttribute( 'aria-live', 'polite' );
 		info.setAttribute( 'aria-atomic', 'true' );
@@ -483,7 +483,7 @@ class GCalEventsBlock {
 		// Next button.
 		const nextBtn       = document.createElement( 'button' );
 		nextBtn.type        = 'button';
-		nextBtn.className   = 'gcal-events-pagination-next';
+		nextBtn.className   = 'wp-gcal-events-pagination-next';
 		nextBtn.textContent = i18n.nextPage || 'Next →';
 		nextBtn.disabled    = this.currentPage >= totalPages - 1;
 		nextBtn.setAttribute( 'aria-label', 'Go to next page of events' );
@@ -518,11 +518,11 @@ class GCalEventsBlock {
 		const lines = [
 			'BEGIN:VCALENDAR',
 			'VERSION:2.0',
-			'PRODID:-//WordPress GCal Events Plugin//EN',
+			'PRODID:-//WP Google Calendar Events Plugin//EN',
 			'CALSCALE:GREGORIAN',
 			'METHOD:PUBLISH',
 			'BEGIN:VEVENT',
-			`UID:${ event.id || ( Date.now() + '@gcal-events-block' ) }`,
+			`UID:${ event.id || ( Date.now() + '@wp-gcal-events-block' ) }`,
 			`DTSTAMP:${ this._nowForICS() }`,
 			`DTSTART:${ event.startICS || '' }`,
 			`DTEND:${ event.endICS || '' }`,
@@ -628,7 +628,7 @@ class GCalEventsBlock {
 	 * @returns {string}
 	 */
 	_calendarIcon( size = 14 ) {
-		return `<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>`;
+		return `<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>`;
 	}
 
 	/**
@@ -638,7 +638,7 @@ class GCalEventsBlock {
 	 * @returns {string}
 	 */
 	_clockIcon( size = 14 ) {
-		return `<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>`;
+		return `<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>`;
 	}
 
 	/**
@@ -648,7 +648,7 @@ class GCalEventsBlock {
 	 * @returns {string}
 	 */
 	_pinIcon( size = 14 ) {
-		return `<svg class="gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
+		return `<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
 	}
 
 	/**
