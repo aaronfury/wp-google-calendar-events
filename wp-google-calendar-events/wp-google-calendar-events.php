@@ -101,9 +101,14 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 		'showDescription' => false,
 		'showLocation'    => true,
 		'eventsPerPage'   => 10,
-		'showPastEvents'  => false,
 		'layoutStyle'     => 'list',
+		'showMonthPicker' => true,
+		'showPagination'  => true,
 		'dateFormat'      => 'F j, Y',
+		'futureUnit'      => 'all',
+		'futureValue'     => 6,
+		'pastUnit'        => 'all',
+		'pastValue'       => 1,
 	);
 
 	$atts = wp_parse_args( $attributes, $defaults );
@@ -118,10 +123,42 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 	                   ? $atts['filterField'] : 'summary';
 	$exact_match     = (bool) $atts['exactMatch'];
 	$filter_text     = sanitize_text_field( $atts['filterText'] );
-	$show_past       = (bool) $atts['showPastEvents'];
+	$show_past       = (bool) ($atts['pastUnit'] !== 'none');
 	$events_per_page = max( 1, min( 100, absint( $atts['eventsPerPage'] ) ) );
 	$layout_style    = in_array( $atts['layoutStyle'], array( 'list', 'compact' ), true ) ? $atts['layoutStyle'] : 'list';
 	$date_format     = sanitize_text_field( $atts['dateFormat'] );
+
+	// Past/future display windows ("all" = unbounded on that side).
+	$window_units    = array( 'all', 'weeks', 'months', 'years' );
+	$future_unit     = in_array( $atts['futureUnit'], $window_units, true ) ? $atts['futureUnit'] : 'all';
+	$future_value    = max( 1, min( 120, absint( $atts['futureValue'] ) ) );
+	$past_unit       = in_array( $atts['pastUnit'], $window_units, true ) ? $atts['pastUnit'] : 'all';
+	$past_value      = max( 1, min( 120, absint( $atts['pastValue'] ) ) );
+
+	/*
+	 * Translate the display windows into API time bounds so the fetch returns
+	 * the relevant events rather than just the oldest maxResults. Bounds are
+	 * day-granular so they don't change on every request (keeps the cache key
+	 * stable within a day). ICS windowing is handled by limit_events_by_window().
+	 *
+	 *   timeMin: start of the past window, or start of today when past events
+	 *            are hidden, or unbounded when "all" past events are requested.
+	 *   timeMax: end of the future window, or unbounded for "all".
+	 */
+	$time_min = '';
+	$time_max = '';
+
+	if ( $show_past ) {
+		if ( 'all' !== $past_unit ) {
+			$time_min = gmdate( 'Y-m-d\T00:00:00\Z', strtotime( "-{$past_value} {$past_unit}" ) );
+		}
+	} else {
+		$time_min = gmdate( 'Y-m-d\T00:00:00\Z' );
+	}
+
+	if ( 'all' !== $future_unit ) {
+		$time_max = gmdate( 'Y-m-d\T23:59:59\Z', strtotime( "+{$future_value} {$future_unit}" ) );
+	}
 
 	$display = array(
 		'showTime'        => (bool) $atts['showTime'],
@@ -154,9 +191,13 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 	}
 
 	// --- Build a deterministic cache key (does NOT leak the key on output) ---
-	$cache_key = 'wp_gcal_events_' . md5(
-		$source_type . '|' . $ics_url . '|' . $calendar_id . '|' . $api_key . '|' . (int) $show_past
-	);
+	$cache_parts = $source_type . '|' . $ics_url . '|' . $calendar_id . '|' . $api_key . '|' . (int) $show_past;
+	if ( 'api' === $source_type ) {
+		// The API fetch is bounded by the window, so it must vary by the bounds.
+		// ICS always downloads the whole file, so its cache is window-independent.
+		$cache_parts .= '|' . $time_min . '|' . $time_max;
+	}
+	$cache_key = 'wp_gcal_events_' . md5( $cache_parts );
 
 	$events = get_transient( $cache_key );
 
@@ -170,6 +211,8 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 				array(
 					'show_past'   => $show_past,
 					'max_results' => 250,
+					'time_min'    => $time_min,
+					'time_max'    => $time_max,
 				)
 			);
 		} else {
@@ -200,6 +243,20 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 		$fetcher = isset( $fetcher ) ? $fetcher : new WP_GCalEvents_Calendar_Fetcher();
 		$events  = $fetcher->filter_events( $events, $filter_text, $filter_field, $exact_match );
 	}
+
+	// --- Restrict events to the configured past/future window ---
+	$fetcher = isset( $fetcher ) ? $fetcher : new WP_GCalEvents_Calendar_Fetcher();
+	$events  = $fetcher->limit_events_by_window(
+		$events,
+		array(
+			'future_unit'  => $future_unit,
+			'future_value' => $future_value,
+			// The past window only applies when past events are being shown;
+			// otherwise past events are already excluded at fetch time.
+			'past_unit'    => $show_past ? $past_unit : 'all',
+			'past_value'   => $past_value,
+		)
+	);
 
 	// --- Prepare events for output (formatted dates, export URLs) ---
 	$prepared_events = array();
@@ -375,12 +432,14 @@ function wp_gcal_events_yahoo_url( $title, $start_ics, $end_ics, $description, $
 /**
  * Build the complete HTML output for the block.
  *
- * The output consists of:
+ * The block is rendered entirely by the frontend JavaScript. PHP only emits:
  *  1. An embedded JSON <script> tag with event data and settings for the
  *     frontend JavaScript. This does NOT contain the API key or Calendar ID.
- *  2. A static HTML list rendered by PHP (SEO-friendly, no-JS fallback).
- *  3. Empty containers for the JavaScript-enhanced interactive version
+ *  2. Empty containers for the JavaScript-rendered interactive version
  *     (month selector, paginated list, pagination controls).
+ *
+ * No event markup is rendered server-side; the interactive container is
+ * populated by the frontend script from the embedded JSON payload.
  *
  * @param array  $events   Prepared event array.
  * @param array  $display  Display settings.
@@ -445,7 +504,7 @@ function wp_gcal_events_build_block_html( $events, $display, $block_id ) {
 		 * JSON_HEX_AMP prevents & from being double-encoded in attributes.
 		 */
 		?>
-		<script type="application/json" class="gcal-events-data">
+		<script type="application/json" class="wp-gcal-events-data">
 			<?php echo wp_json_encode( $js_payload, JSON_HEX_TAG | JSON_HEX_AMP ); ?>
 		</script>
 
@@ -454,20 +513,8 @@ function wp_gcal_events_build_block_html( $events, $display, $block_id ) {
 			<div class="wp-gcal-events-month-selector"></div>
 		</nav>
 
-		<?php
-		/*
-		 * Static (PHP-rendered) event list.
-		 * Visible by default; the frontend JS will hide this div and render
-		 * an interactive paginated version in .gcal-events-dynamic-container.
-		 * If JavaScript is unavailable, this remains as the fully-visible fallback.
-		 */
-		?>
-		<div class="wp-gcal-events-static-container">
-			<?php echo wp_gcal_events_render_static_list( $events, $display ); ?>
-		</div>
-
-		<?php // Dynamic (JS-rendered) container — hidden until JS takes over. ?>
-		<div class="wp-gcal-events-dynamic-container" style="display:none;" aria-live="polite" aria-atomic="true"></div>
+		<?php // Interactive (JS-rendered) event list — populated by the frontend script. ?>
+		<div class="wp-gcal-events-dynamic-container" aria-live="polite" aria-atomic="true"></div>
 
 		<?php // Pagination controls — populated by frontend JS. ?>
 		<nav class="wp-gcal-events-pagination-nav" aria-label="<?php esc_attr_e( 'Events pagination', 'wp-gcal-events' ); ?>">
@@ -475,223 +522,6 @@ function wp_gcal_events_build_block_html( $events, $display, $block_id ) {
 		</nav>
 
 	</div>
-	<?php
-	return ob_get_clean();
-}
-
-/**
- * Render the complete static (no-JS) event list as a <ul>.
- *
- * @param array $events  Prepared events.
- * @param array $display Display settings.
- * @return string        HTML <ul> list.
- */
-function wp_gcal_events_render_static_list( $events, $display ) {
-	if ( empty( $events ) ) {
-		return '<p class="wp-gcal-events-no-events">' . esc_html__( 'No upcoming events.', 'wp-gcal-events' ) . '</p>';
-	}
-
-	$html = '<ul class="wp-gcal-events-list" role="list">';
-	foreach ( $events as $index => $event ) {
-		$html .= wp_gcal_events_render_event_item( $event, $display, $index );
-	}
-	$html .= '</ul>';
-
-	return $html;
-}
-
-/**
- * Render a single event <li> item with all visible fields and export actions.
- *
- * @param array $event   Prepared event data.
- * @param array $display Display settings.
- * @param int   $index   Zero-based event index (used by JS for ICS lookup).
- * @return string        HTML <li> markup.
- */
-function wp_gcal_events_render_event_item( $event, $display, $index = 0 ) {
-	// Extract values with safe defaults.
-	$title       = $event['title']      ?? '';
-	$description = $event['description'] ?? '';
-	$location    = $event['location']   ?? '';
-	$start_date  = $event['startDate']  ?? '';
-	$start_time  = $event['startTime']  ?? '';
-	$end_time    = $event['endTime']    ?? '';
-	$all_day     = ! empty( $event['allDay'] );
-	$month_year  = $event['monthYear']  ?? '';
-	$google_url  = $event['googleUrl']  ?? '';
-	$outlook_url = $event['outlookUrl'] ?? '';
-	$yahoo_url   = $event['yahooUrl']   ?? '';
-	$start_ts    = $event['startTs']    ?? 0;
-
-	ob_start();
-	?>
-	<li class="wp-gcal-events-item"
-		data-month="<?php echo esc_attr( $month_year ); ?>"
-		data-index="<?php echo esc_attr( $index ); ?>">
-
-		<?php if ( 'compact' === $display['layoutStyle'] && $display['showDate'] && $start_ts ) : ?>
-		<div class="wp-gcal-events-date-badge" aria-hidden="true">
-			<span class="wp-gcal-events-date-badge__month"><?php echo esc_html( wp_date( 'M', $start_ts ) ); ?></span>
-			<span class="wp-gcal-events-date-badge__day"><?php echo esc_html( wp_date( 'j', $start_ts ) ); ?></span>
-		</div>
-		<?php endif; ?>
-
-		<div class="wp-gcal-events-item-content">
-
-			<div class="wp-gcal-events-item-header">
-
-				<?php if ( $display['showTitle'] && '' !== $title ) : ?>
-				<h3 class="wp-gcal-events-title"><?php echo esc_html( $title ); ?></h3>
-				<?php endif; ?>
-
-				<?php if ( $display['showDate'] || $display['showTime'] ) : ?>
-				<div class="wp-gcal-events-datetime">
-
-					<?php if ( $display['showDate'] && '' !== $start_date ) : ?>
-					<span class="wp-gcal-events-date">
-						<?php
-						// Inline SVG calendar icon (decorative).
-						echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>';
-						echo esc_html( $start_date );
-						?>
-					</span>
-					<?php endif; ?>
-
-					<?php if ( $display['showTime'] ) : ?>
-						<?php if ( $all_day ) : ?>
-						<span class="wp-gcal-events-time wp-gcal-events-time--all-day">
-							<?php esc_html_e( 'All Day', 'gcal-events' ); ?>
-						</span>
-						<?php elseif ( '' !== $start_time ) : ?>
-						<span class="wp-gcal-events-time">
-							<?php
-							echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>';
-							echo esc_html( $start_time );
-							if ( '' !== $end_time && $end_time !== $start_time ) {
-								echo '<span class="wp-gcal-events-time-sep" aria-hidden="true"> – </span>';
-								echo esc_html( $end_time );
-							}
-							?>
-						</span>
-						<?php endif; ?>
-					<?php endif; ?>
-
-				</div>
-				<?php endif; ?>
-
-			</div><!-- .wp-gcal-events-item-header -->
-
-			<?php if ( ( $display['showLocation'] && '' !== $location ) || ( $display['showDescription'] && '' !== $description ) ) : ?>
-			<div class="wp-gcal-events-item-body">
-
-				<?php if ( $display['showLocation'] && '' !== $location ) : ?>
-				<div class="wp-gcal-events-location">
-					<?php
-					echo '<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
-					echo esc_html( $location );
-					?>
-				</div>
-				<?php endif; ?>
-
-				<?php if ( $display['showDescription'] && '' !== $description ) : ?>
-				<div class="wp-gcal-events-description">
-					<?php
-					// Allow only safe inline elements; newlines become <br>.
-					echo wp_kses(
-						nl2br( esc_html( $description ) ),
-						array( 'br' => array() )
-					);
-					?>
-				</div>
-				<?php endif; ?>
-
-			</div><!-- .wp-gcal-events-item-body -->
-			<?php endif; ?>
-
-			<?php // Export / RSVP action buttons. ?>
-			<div class="wp-gcal-events-item-actions">
-
-				<span class="wp-gcal-events-actions-label"><?php esc_html_e( 'Add to calendar:', 'gcal-events' ); ?></span>
-
-				<?php if ( ! empty( $google_url ) ) : ?>
-				<a href="<?php echo esc_url( $google_url ); ?>"
-				   class="wp-gcal-events-btn wp-gcal-events-btn--google"
-				   target="_blank"
-				   rel="noopener noreferrer"
-				   aria-label="<?php echo esc_attr( sprintf(
-				   	/* translators: %s: event title */
-				   	__( 'Add "%s" to Google Calendar (opens in new tab)', 'gcal-events' ),
-				   	$title
-				   ) ); ?>">
-					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
-						<path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
-					</svg>
-					<?php esc_html_e( 'Google', 'gcal-events' ); ?>
-				</a>
-				<?php endif; ?>
-
-				<?php if ( ! empty( $outlook_url ) ) : ?>
-				<a href="<?php echo esc_url( $outlook_url ); ?>"
-				   class="wp-gcal-events-btn wp-gcal-events-btn--outlook"
-				   target="_blank"
-				   rel="noopener noreferrer"
-				   aria-label="<?php echo esc_attr( sprintf(
-				   	/* translators: %s: event title */
-				   	__( 'Add "%s" to Outlook Calendar (opens in new tab)', 'gcal-events' ),
-				   	$title
-				   ) ); ?>">
-					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
-						<path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
-					</svg>
-					<?php esc_html_e( 'Outlook', 'gcal-events' ); ?>
-				</a>
-				<?php endif; ?>
-
-				<?php if ( ! empty( $yahoo_url ) ) : ?>
-				<a href="<?php echo esc_url( $yahoo_url ); ?>"
-				   class="wp-gcal-events-btn wp-gcal-events-btn--yahoo"
-				   target="_blank"
-				   rel="noopener noreferrer"
-				   aria-label="<?php echo esc_attr( sprintf(
-				   	/* translators: %s: event title */
-				   	__( 'Add "%s" to Yahoo Calendar (opens in new tab)', 'gcal-events' ),
-				   	$title
-				   ) ); ?>">
-					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
-						<path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/>
-					</svg>
-					<?php esc_html_e( 'Yahoo', 'gcal-events' ); ?>
-				</a>
-				<?php endif; ?>
-
-				<?php
-				/*
-				 * ICS download button.
-				 * The data-event-index attribute lets the frontend JS look up
-				 * the full event data from the embedded JSON for ICS generation.
-				 * This button requires JavaScript; without it, the other export
-				 * links (Google, Outlook, Yahoo) provide alternative options.
-				 */
-				?>
-				<button type="button"
-				        class="wp-gcal-events-btn wp-gcal-events-btn--ics wp-gcal-events-ics-trigger"
-				        data-event-index="<?php echo esc_attr( $index ); ?>"
-				        aria-label="<?php echo esc_attr( sprintf(
-				        	/* translators: %s: event title */
-				        	__( 'Download "%s" as an .ics calendar file', 'gcal-events' ),
-				        	$title
-				        ) ); ?>">
-					<svg class="wp-gcal-events-btn-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13">
-						<path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
-					</svg>
-					<?php esc_html_e( '.ics', 'gcal-events' ); ?>
-				</button>
-
-			</div><!-- .wp-gcal-events-item-actions -->
-
-		</div><!-- .wp-gcal-events-item-content -->
-
-	</li>
 	<?php
 	return ob_get_clean();
 }

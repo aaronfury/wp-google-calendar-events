@@ -34,7 +34,7 @@ This compiles `src/` into `build/` (JavaScript, CSS, and a copied `block.json`).
 ### 3. Activate the Plugin
 
 1. In your WordPress admin, go to **Plugins → Installed Plugins**
-2. Find **Google Calendar Events Block** and click **Activate**
+2. Find **WP Google Calendar Events List** and click **Activate**
 
 ---
 

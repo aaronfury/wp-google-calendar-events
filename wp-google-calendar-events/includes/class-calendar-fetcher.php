@@ -38,8 +38,11 @@ class WP_GCalEvents_Calendar_Fetcher {
 	 * @param string $api_key     Google Cloud API key with Calendar API access.
 	 * @param array  $args {
 	 *   Optional arguments.
-	 *   @type bool $show_past   Include past events. Default false.
-	 *   @type int  $max_results Max events to fetch (1–2500). Default 250.
+	 *   @type bool   $show_past   Include past events. Default false.
+	 *   @type int    $max_results Max events to fetch (1–2500). Default 250.
+	 *   @type string $time_min    RFC3339 lower bound (timeMin). Default: start
+	 *                             of today when $show_past is false, else none.
+	 *   @type string $time_max    RFC3339 upper bound (timeMax). Default none.
 	 * }
 	 * @return array {
 	 *   Result array.
@@ -54,6 +57,8 @@ class WP_GCalEvents_Calendar_Fetcher {
 
 		$show_past   = ! empty( $args['show_past'] );
 		$max_results = isset( $args['max_results'] ) ? max( 1, min( 2500, (int) $args['max_results'] ) ) : 250;
+		$time_min    = isset( $args['time_min'] ) ? (string) $args['time_min'] : '';
+		$time_max    = isset( $args['time_max'] ) ? (string) $args['time_max'] : '';
 
 		$query_params = array(
 			'key'          => $api_key,
@@ -62,9 +67,15 @@ class WP_GCalEvents_Calendar_Fetcher {
 			'maxResults'   => $max_results,
 		);
 
-		if ( ! $show_past ) {
-			// Only fetch events from the start of today (UTC).
+		if ( '' !== $time_min ) {
+			$query_params['timeMin'] = $time_min;
+		} elseif ( ! $show_past ) {
+			// Default lower bound: the start of today (UTC).
 			$query_params['timeMin'] = gmdate( 'Y-m-d\T00:00:00\Z' );
+		}
+
+		if ( '' !== $time_max ) {
+			$query_params['timeMax'] = $time_max;
 		}
 
 		$api_endpoint = 'https://www.googleapis.com/calendar/v3/calendars/'
@@ -232,6 +243,61 @@ class WP_GCalEvents_Calendar_Fetcher {
 		} );
 
 		return array_values( $filtered );
+	}
+
+	/**
+	 * Restrict events to a past/future window around the current time.
+	 *
+	 * Events whose start is later than the future cutoff are dropped; events
+	 * whose end is earlier than the past cutoff are dropped. A unit of 'all'
+	 * (or a non-positive value) disables that side of the window, leaving it
+	 * unbounded.
+	 *
+	 * @param array $events Normalised event array.
+	 * @param array $args {
+	 *   Optional window bounds.
+	 *   @type string $future_unit  'weeks'|'months'|'years'|'all'. Default 'all'.
+	 *   @type int    $future_value Number of future units. Default 0.
+	 *   @type string $past_unit    'weeks'|'months'|'years'|'all'. Default 'all'.
+	 *   @type int    $past_value   Number of past units. Default 0.
+	 * }
+	 * @return array Windowed event array (re-indexed).
+	 */
+	public function limit_events_by_window( array $events, array $args = array() ) {
+		$now          = time();
+		$future_unit  = $args['future_unit'] ?? 'all';
+		$future_value = max( 0, (int) ( $args['future_value'] ?? 0 ) );
+		$past_unit    = $args['past_unit'] ?? 'all';
+		$past_value   = max( 0, (int) ( $args['past_value'] ?? 0 ) );
+
+		$units = array( 'weeks', 'months', 'years' );
+
+		$future_cutoff = ( in_array( $future_unit, $units, true ) && $future_value > 0 )
+			? strtotime( "+{$future_value} {$future_unit}", $now )
+			: null;
+		$past_cutoff   = ( in_array( $past_unit, $units, true ) && $past_value > 0 )
+			? strtotime( "-{$past_value} {$past_unit}", $now )
+			: null;
+
+		// Nothing to bound — return as-is.
+		if ( null === $future_cutoff && null === $past_cutoff ) {
+			return $events;
+		}
+
+		$windowed = array_filter( $events, static function ( $event ) use ( $future_cutoff, $past_cutoff ) {
+			$start = (int) ( $event['start_timestamp'] ?? 0 );
+			$end   = (int) ( $event['end_timestamp'] ?? $start );
+
+			if ( null !== $future_cutoff && $start > $future_cutoff ) {
+				return false;
+			}
+			if ( null !== $past_cutoff && $end < $past_cutoff ) {
+				return false;
+			}
+			return true;
+		} );
+
+		return array_values( $windowed );
 	}
 
 	// ---------------------------------------------------------------------------

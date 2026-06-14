@@ -6,7 +6,7 @@
  * A debounce prevents API calls on every keystroke.
  */
 
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
 import {
 	PanelBody,
@@ -20,14 +20,11 @@ import {
 	__experimentalSpacer as Spacer,
 } from '@wordpress/components';
 import ServerSideRender from '@wordpress/server-side-render';
-import { Fragment, useState, useEffect, useCallback } from '@wordpress/element';
+import { Fragment, useState, useEffect, useRef } from '@wordpress/element';
 import { useDebounce } from '@wordpress/compose';
+import { renderCalendarBlock } from './block-renderer';
 
 const BLOCK_NAME = 'wp-gcal-events/calendar-events';
-
-// ---------------------------------------------------------------------------
-// Main Edit Component
-// ---------------------------------------------------------------------------
 
 export default function Edit( { attributes, setAttributes } ) {
 	const blockProps = useBlockProps( {
@@ -51,7 +48,13 @@ export default function Edit( { attributes, setAttributes } ) {
 		eventsPerPage,
 		showPastEvents,
 		layoutStyle,
+		showMonthPicker,
+		showPagination,
 		dateFormat,
+		futureUnit,
+		futureValue,
+		pastUnit,
+		pastValue,
 	} = attributes;
 
 	/*
@@ -67,18 +70,47 @@ export default function Edit( { attributes, setAttributes } ) {
 		debouncedSetPreview( { ...attributes } );
 	}, [ JSON.stringify( attributes ) ] ); // stringify to do value comparison
 
-	// ---------------------------------------------------------------------------
-	// Render
-	// ---------------------------------------------------------------------------
+	/*
+	 * Client-side preview rendering.
+	 *
+	 * ServerSideRender fetches the block markup (the embedded JSON payload plus
+	 * the empty interactive containers) but does NOT run the view script, so on
+	 * its own the editor preview would show nothing. We run the SAME renderer
+	 * the frontend uses against that markup so the editor matches the published
+	 * page exactly.
+	 *
+	 * SSR fetches asynchronously and replaces its container's contents on every
+	 * attribute change, so we watch the wrapper with a MutationObserver and
+	 * (re)render whenever a fresh, not-yet-rendered block appears.
+	 */
+	const previewRef = useRef( null );
+
+	useEffect( () => {
+		const wrapper = previewRef.current;
+		if ( ! wrapper ) return;
+
+		const renderPreview = () => {
+			const block = wrapper.querySelector( '.wp-gcal-events-block' );
+			// Skip notices/errors/empty states (no data payload) and blocks
+			// we've already rendered (guards against our own DOM mutations
+			// re-triggering the observer).
+			if ( ! block || block.dataset.gcalRendered ) return;
+			if ( ! block.querySelector( '.wp-gcal-events-data' ) ) return;
+
+			block.dataset.gcalRendered = '1';
+			renderCalendarBlock( block );
+		};
+
+		const observer = new MutationObserver( renderPreview );
+		observer.observe( wrapper, { childList: true, subtree: true } );
+		renderPreview(); // In case SSR content is already present.
+
+		return () => observer.disconnect();
+	}, [] );
 
 	return (
 		<Fragment>
-			{/* ----------------------------------------------------------------
-			    Inspector Controls (sidebar panels)
-			---------------------------------------------------------------- */}
 			<InspectorControls>
-
-				{/* ── Panel 1: Calendar Source ── */}
 				<PanelBody
 					title={ __( 'Calendar Source', 'wp-gcal-events' ) }
 					initialOpen={ true }
@@ -155,7 +187,6 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 				</PanelBody>
 
-				{/* ── Panel 2: Event Filtering ── */}
 				<PanelBody
 					title={ __( 'Event Filtering', 'gcal-events' ) }
 					initialOpen={ false }
@@ -245,7 +276,6 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 				</PanelBody>
 
-				{/* ── Panel 3: Visible Fields ── */}
 				<PanelBody
 					title={ __( 'Visible Fields', 'wp-gcal-events' ) }
 					initialOpen={ false }
@@ -286,8 +316,6 @@ export default function Edit( { attributes, setAttributes } ) {
 						}
 					/>
 				</PanelBody>
-
-				{/* ── Panel 4: Layout & Pagination ── */}
 				<PanelBody
 					title={ __( 'Layout & Pagination', 'wp-gcal-events' ) }
 					initialOpen={ false }
@@ -307,6 +335,22 @@ export default function Edit( { attributes, setAttributes } ) {
 						] }
 						onChange={ ( value ) =>
 							setAttributes( { layoutStyle: value } )
+						}
+					/>
+
+					<ToggleControl
+						label={ __( 'Show month picker', 'wp-gcal-events' ) }
+						checked={ showMonthPicker }
+						onChange={ ( value ) =>
+							setAttributes( { showMonthPicker: value } )
+						}
+					/>
+
+					<ToggleControl
+						label={ __( 'Show pagination', 'wp-gcal-events' ) }
+						checked={ showPagination }
+						onChange={ ( value ) =>
+							setAttributes( { showPagination: value } )
 						}
 					/>
 
@@ -336,26 +380,98 @@ export default function Edit( { attributes, setAttributes } ) {
 						max={ 50 }
 						step={ 1 }
 					/>
+				</PanelBody>
 
-					<ToggleControl
-						label={ __( 'Show past events', 'wp-gcal-events' ) }
-						checked={ showPastEvents }
+				<PanelBody
+					title={ __( 'Event Date Range', 'wp-gcal-events' ) }
+					initialOpen={ false }
+				>
+					{ /* How far into the future to show events. */ }
+					<SelectControl
+						label={ __( 'How far into the future', 'wp-gcal-events' ) }
+						value={ futureUnit }
+						options={ [
+							{ label: __( 'Show only past events', 'wp-gcal-events' ), value: 'none' },
+							{ label: __( 'All upcoming events', 'wp-gcal-events' ), value: 'all' },
+							{ label: __( 'Weeks from now', 'wp-gcal-events' ), value: 'weeks' },
+							{ label: __( 'Months from now', 'wp-gcal-events' ), value: 'months' },
+							{ label: __( 'Years from now', 'wp-gcal-events' ), value: 'years' },
+						] }
 						onChange={ ( value ) =>
-							setAttributes( { showPastEvents: value } )
+							setAttributes( { futureUnit: value } )
 						}
-						help={ __(
-							'When enabled, events whose start time is before today are also included.',
-							'wp-gcal-events'
-						) }
 					/>
+
+					{ 'all' !== futureUnit && (
+						<RangeControl
+							label={ __( 'Amount', 'wp-gcal-events' ) }
+							value={ futureValue }
+							onChange={ ( value ) =>
+								setAttributes( { futureValue: value } )
+							}
+							min={ 1 }
+							max={ 60 }
+							step={ 1 }
+							help={ sprintf(
+								/* translators: 1: number, 2: unit (weeks, months, years) */
+								__( 'Showing events up to %1$d %2$s from now.', 'wp-gcal-events' ),
+								futureValue,
+								futureUnit
+							) }
+						/>
+					) }
+
+					<Spacer marginY={ 4 } />
+
+						<Fragment>
+							<SelectControl
+								label={ __( 'How far into the past', 'wp-gcal-events' ) }
+								value={ pastUnit }
+								options={ [
+									{ label: __( 'Show only upcoming events', 'wp-gcal-events' ), value: 'none' },
+									{ label: __( 'All past events', 'wp-gcal-events' ), value: 'all' },
+									{ label: __( 'Weeks ago', 'wp-gcal-events' ), value: 'weeks' },
+									{ label: __( 'Months ago', 'wp-gcal-events' ), value: 'months' },
+									{ label: __( 'Years ago', 'wp-gcal-events' ), value: 'years' },
+								] }
+								onChange={ ( value ) =>
+									setAttributes( { pastUnit: value } )
+								}
+							/>
+
+							{ 'all' !== pastUnit && (
+								<RangeControl
+									label={ __( 'Amount', 'wp-gcal-events' ) }
+									value={ pastValue }
+									onChange={ ( value ) =>
+										setAttributes( { pastValue: value } )
+									}
+									min={ 1 }
+									max={ 60 }
+									step={ 1 }
+									help={ sprintf(
+										/* translators: 1: number, 2: unit (weeks, months, years) */
+										__( 'Showing events from up to %1$d %2$s ago.', 'wp-gcal-events' ),
+										pastValue,
+										pastUnit
+									) }
+								/>
+							) }
+						</Fragment>
+					) : (
+						<p className="components-base-control__help">
+							{ __(
+								'Enable “Show past events” above to limit how far back events are shown.',
+								'wp-gcal-events'
+							) }
+						</p>
+					) }
 				</PanelBody>
 
 			</InspectorControls>
 
-			{/* ----------------------------------------------------------------
-			    Block Preview Area (centre canvas)
-			---------------------------------------------------------------- */}
 			<div { ...blockProps }>
+				<div ref={ previewRef }>
 				<ServerSideRender
 					block={ BLOCK_NAME }
 					attributes={ previewAttributes }
@@ -380,6 +496,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						</div>
 					) }
 				/>
+				</div>
 			</div>
 		</Fragment>
 	);

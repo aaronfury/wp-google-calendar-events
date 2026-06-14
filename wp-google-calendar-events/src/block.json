@@ -17,7 +17,7 @@
 	"textdomain": "wp-gcal-events",
 	"editorScript": "file:./index.js",
 	"editorStyle":  "file:./index.css",
-	"style":        "file:./frontend.css",
+	"style":        "file:./style-frontend.css",
 	"viewScript":   "file:./frontend.js",
 	"attributes": {
 		"sourceType": {
@@ -78,18 +78,40 @@
 			"type": "number",
 			"default": 10
 		},
-		"showPastEvents": {
-			"type": "boolean",
-			"default": false
-		},
 		"layoutStyle": {
 			"type": "string",
 			"default": "list",
 			"enum": ["list", "compact"]
 		},
+		"showMonthPicker": {
+			"type": "boolean",
+			"default": true
+		},
+		"showPagination": {
+			"type": "boolean",
+			"default": true
+		},
 		"dateFormat": {
 			"type": "string",
 			"default": "F j, Y"
+		},
+		"futureUnit": {
+			"type": "string",
+			"default": "all",
+			"enum": ["all", "weeks", "months", "years"]
+		},
+		"futureValue": {
+			"type": "number",
+			"default": 6
+		},
+		"pastUnit": {
+			"type": "string",
+			"default": "all",
+			"enum": ["all", "weeks", "months", "years"]
+		},
+		"pastValue": {
+			"type": "number",
+			"default": 1
 		}
 	},
 	"supports": {

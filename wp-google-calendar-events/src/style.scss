@@ -19,6 +19,7 @@
  *   .wp-gcal-events-date-badge         Compact layout date badge
  *   .wp-gcal-events-date-badge__month  Month abbreviation in badge
  *   .wp-gcal-events-date-badge__day    Day number in badge
+ *   .wp-gcal-events-date-badge__time   Time range in badge (optional)
  *   .wp-gcal-events-item-content       Content area beside badge
  *   .wp-gcal-events-item-header        Title + datetime row
  *   .wp-gcal-events-title              Event title <h3>
@@ -70,7 +71,7 @@
 	--gcal-btn-padding-y:      0.35em;
 	--gcal-btn-padding-x:      0.75em;
 	--gcal-btn-font-size:      0.78em;
-	--gcal-badge-size:         3.25em;
+	--gcal-badge-size:         6.25em;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,7 +206,7 @@
 .wp-gcal-events-block--compact {
 	.wp-gcal-events-item {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		gap: 1em;
 		padding: 0.9em 1.1em;
 	}
@@ -221,12 +222,11 @@
 	width: var( --gcal-badge-size );
 	text-align: center;
 	line-height: 1.15;
-	padding-top: 0.1em;
 }
 
 .wp-gcal-events-date-badge__month {
 	display: block;
-	font-size: 0.68em;
+	font-size: 1.5rem;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
@@ -235,10 +235,17 @@
 
 .wp-gcal-events-date-badge__day {
 	display: block;
-	font-size: 1.6em;
+	font-size: 2.67em;
 	font-weight: 700;
 	color: #222;
-	line-height: 1.1;
+	line-height: 1;
+}
+
+.wp-gcal-events-date-badge__time {
+	display: block;
+	font-size: 0.68em;
+	color: #555;
+	margin-top: 0.15em;
 }
 
 // ---------------------------------------------------------------------------
@@ -256,9 +263,9 @@
 	line-height: 1.3;
 	color: inherit;
 
-	// Compact layout gets a slightly smaller title.
+	// Compact layout gets a larger title, because the date/time row is omitted
 	.wp-gcal-events-block--compact & {
-		font-size: 0.97em;
+		font-size: 1.41em;
 	}
 }
 
@@ -269,6 +276,12 @@
 	gap: 0.15em 0.6em;
 	color: #555;
 	font-size: 0.88em;
+
+	span {
+		display: flex;
+		flex-flow: row nowrap;
+		align-items: center;
+	}
 }
 
 .wp-gcal-events-icon {
