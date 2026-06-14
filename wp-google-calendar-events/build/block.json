@@ -109,6 +109,7 @@
       "type": "string",
       "default": "all",
       "enum": [
+        "none",
         "all",
         "weeks",
         "months",
@@ -123,6 +124,7 @@
       "type": "string",
       "default": "all",
       "enum": [
+        "none",
         "all",
         "weeks",
         "months",

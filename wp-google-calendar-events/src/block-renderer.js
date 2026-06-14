@@ -54,7 +54,7 @@ export class WPGCalEventsBlock {
 
 		if ( this.events.length === 0 ) return;
 
-		if ( this.settings.showMonthSelector !== false ) {
+		if ( this.settings.showMonthPicker !== false ) {
 			this._buildMonthSelector();
 		}
 		this._applyMonthFilter();

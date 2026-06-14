@@ -1,1 +1,59 @@
-.wp-gcal-events-ssr-loading{align-items:center;color:#666;display:flex;flex-direction:column;gap:.5em;justify-content:center;min-height:6em;padding:2em}.wp-gcal-events-ssr-loading p{font-size:.9em;margin:0}.wp-gcal-events-ssr-empty{align-items:center;border:2px dashed #ddd;border-radius:6px;color:#999;display:flex;flex-direction:column;gap:.5em;justify-content:center;padding:2.5em 1.5em;text-align:center}.wp-gcal-events-ssr-empty .dashicons{font-size:2.5em;height:auto;width:auto}.wp-gcal-events-ssr-empty p{font-size:.88em;margin:0;max-width:28em}.wp-gcal-events-editor-wrapper{line-height:1.5}.wp-gcal-events-key-notice{margin-top:.5em}.wp-gcal-events-key-notice .components-notice__content{font-size:.82em}.wp-gcal-events-filter-note.components-base-control__help{font-style:italic;margin-top:0}
+/*!****************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[4].use[1]!./node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[4].use[2]!./node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[4].use[3]!./src/editor.scss ***!
+  \****************************************************************************************************************************************************************************************************************************************/
+@charset "UTF-8";
+/**
+ * Google Calendar Events Block — Editor-Only Styles
+ *
+ * Styles specific to the block editor experience: SSR loading states,
+ * placeholder, and API key warning notice.
+ */
+.wp-gcal-events-ssr-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 6em;
+  padding: 2em;
+  color: #666;
+  gap: 0.5em;
+}
+.wp-gcal-events-ssr-loading p {
+  margin: 0;
+  font-size: 0.9em;
+}
+.wp-gcal-events-ssr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5em 1.5em;
+  border: 2px dashed #ddd;
+  border-radius: 6px;
+  color: #999;
+  text-align: center;
+  gap: 0.5em;
+}
+.wp-gcal-events-ssr-empty .dashicons {
+  font-size: 2.5em;
+  width: auto;
+  height: auto;
+}
+.wp-gcal-events-ssr-empty p {
+  margin: 0;
+  font-size: 0.88em;
+  max-width: 28em;
+}
+.wp-gcal-events-editor-wrapper {
+  line-height: 1.5;
+}
+.wp-gcal-events-key-notice {
+  margin-top: 0.5em;
+}
+.wp-gcal-events-key-notice .components-notice__content {
+  font-size: 0.82em;
+}
+.wp-gcal-events-filter-note.components-base-control__help {
+  margin-top: 0;
+  font-style: italic;
+}

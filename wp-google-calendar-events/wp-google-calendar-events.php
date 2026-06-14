@@ -166,6 +166,8 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 		'showTitle'       => (bool) $atts['showTitle'],
 		'showDescription' => (bool) $atts['showDescription'],
 		'showLocation'    => (bool) $atts['showLocation'],
+		'showMonthPicker' => (bool) $atts['showMonthPicker'],
+		'showPagination'  => (bool) $atts['showPagination'],
 		'eventsPerPage'   => $events_per_page,
 		'layoutStyle'     => $layout_style,
 		'dateFormat'      => $date_format,

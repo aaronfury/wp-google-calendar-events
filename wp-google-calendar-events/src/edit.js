@@ -46,7 +46,6 @@ export default function Edit( { attributes, setAttributes } ) {
 		showLocation,
 		showDescription,
 		eventsPerPage,
-		showPastEvents,
 		layoutStyle,
 		showMonthPicker,
 		showPagination,
@@ -402,7 +401,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						}
 					/>
 
-					{ 'all' !== futureUnit && (
+					{ !['all','none'].includes( futureUnit ) && (
 						<RangeControl
 							label={ __( 'Amount', 'wp-gcal-events' ) }
 							value={ futureValue }
@@ -423,48 +422,38 @@ export default function Edit( { attributes, setAttributes } ) {
 
 					<Spacer marginY={ 4 } />
 
-						<Fragment>
-							<SelectControl
-								label={ __( 'How far into the past', 'wp-gcal-events' ) }
-								value={ pastUnit }
-								options={ [
-									{ label: __( 'Show only upcoming events', 'wp-gcal-events' ), value: 'none' },
-									{ label: __( 'All past events', 'wp-gcal-events' ), value: 'all' },
-									{ label: __( 'Weeks ago', 'wp-gcal-events' ), value: 'weeks' },
-									{ label: __( 'Months ago', 'wp-gcal-events' ), value: 'months' },
-									{ label: __( 'Years ago', 'wp-gcal-events' ), value: 'years' },
-								] }
-								onChange={ ( value ) =>
-									setAttributes( { pastUnit: value } )
-								}
-							/>
+					<SelectControl
+						label={ __( 'How far into the past', 'wp-gcal-events' ) }
+						value={ pastUnit }
+						options={ [
+							{ label: __( 'Show only upcoming events', 'wp-gcal-events' ), value: 'none' },
+							{ label: __( 'All past events', 'wp-gcal-events' ), value: 'all' },
+							{ label: __( 'Weeks ago', 'wp-gcal-events' ), value: 'weeks' },
+							{ label: __( 'Months ago', 'wp-gcal-events' ), value: 'months' },
+							{ label: __( 'Years ago', 'wp-gcal-events' ), value: 'years' },
+						] }
+						onChange={ ( value ) =>
+							setAttributes( { pastUnit: value } )
+						}
+					/>
 
-							{ 'all' !== pastUnit && (
-								<RangeControl
-									label={ __( 'Amount', 'wp-gcal-events' ) }
-									value={ pastValue }
-									onChange={ ( value ) =>
-										setAttributes( { pastValue: value } )
-									}
-									min={ 1 }
-									max={ 60 }
-									step={ 1 }
-									help={ sprintf(
-										/* translators: 1: number, 2: unit (weeks, months, years) */
-										__( 'Showing events from up to %1$d %2$s ago.', 'wp-gcal-events' ),
-										pastValue,
-										pastUnit
-									) }
-								/>
+					{ !['all','none'].includes( pastUnit ) && (
+						<RangeControl
+							label={ __( 'Amount', 'wp-gcal-events' ) }
+							value={ pastValue }
+							onChange={ ( value ) =>
+								setAttributes( { pastValue: value } )
+							}
+							min={ 1 }
+							max={ 60 }
+							step={ 1 }
+							help={ sprintf(
+								/* translators: 1: number, 2: unit (weeks, months, years) */
+								__( 'Showing events from up to %1$d %2$s ago.', 'wp-gcal-events' ),
+								pastValue,
+								pastUnit
 							) }
-						</Fragment>
-					) : (
-						<p className="components-base-control__help">
-							{ __(
-								'Enable “Show past events” above to limit how far back events are shown.',
-								'wp-gcal-events'
-							) }
-						</p>
+						/>
 					) }
 				</PanelBody>
 

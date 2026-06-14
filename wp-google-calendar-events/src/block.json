@@ -98,7 +98,7 @@
 		"futureUnit": {
 			"type": "string",
 			"default": "all",
-			"enum": ["all", "weeks", "months", "years"]
+			"enum": ["none","all", "weeks", "months", "years"]
 		},
 		"futureValue": {
 			"type": "number",
@@ -107,7 +107,7 @@
 		"pastUnit": {
 			"type": "string",
 			"default": "all",
-			"enum": ["all", "weeks", "months", "years"]
+			"enum": ["none","all", "weeks", "months", "years"]
 		},
 		"pastValue": {
 			"type": "number",
