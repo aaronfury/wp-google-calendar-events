@@ -3,7 +3,7 @@
  * Plugin Name:       WP Google Calendar Event List
  * Plugin URI:        https://github.com/aaronfury/wp-google-calendar-events
  * Description:       Display events from Google Calendar or a public ICS file in a customizable Gutenberg block, with the ability to filter the displayed events
- * Version:           1.0.0
+ * Version:           0.1.20260614
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Aaron Fury
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-define( 'WP_GCAL_EVENTS_VERSION',    '1.0.0' );
+define( 'WP_GCAL_EVENTS_VERSION',    '0.1.20260614' );
 define( 'WP_GCAL_EVENTS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_GCAL_EVENTS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'WP_GCAL_EVENTS_BLOCK_NAME', 'wp-gcal-events/wp-google-calendar-events' );
