@@ -28,8 +28,11 @@
  *   .wp-gcal-events-time               Time span
  *   .wp-gcal-events-time--all-day      All-day label
  *   .wp-gcal-events-time-sep           Time range separator
- *   .wp-gcal-events-item-body          Location + description area
+ *   .wp-gcal-events-item-body          Location + meeting + description area
  *   .wp-gcal-events-location           Location line
+ *   .wp-gcal-events-meeting            Virtual meeting line
+ *   .wp-gcal-events-meeting-label      Meeting service name (e.g. Google Meet)
+ *   .wp-gcal-events-meeting-link       Meeting "Join" link
  *   .wp-gcal-events-description        Description text
  *   .wp-gcal-events-item-actions       Button row
  *   .wp-gcal-events-actions-label      "Add to calendar:" label
@@ -320,10 +323,59 @@
 	margin-bottom: 0.3em;
 }
 
+.wp-gcal-events-meeting {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35em;
+	color: #555;
+	font-size: 0.88em;
+	margin-bottom: 0.3em;
+}
+
+.wp-gcal-events-meeting-label {
+	font-weight: 500;
+}
+
+.wp-gcal-events-meeting-link {
+	text-decoration: underline;
+}
+
+// Descriptions render the calendar's own markup (sanitised server-side), so
+// the common inline elements need sane defaults inside the item body.
 .wp-gcal-events-description {
 	color: #444;
 	font-size: 0.88em;
 	line-height: 1.55;
+	overflow-wrap: break-word;
+
+	> :first-child {
+		margin-top: 0;
+	}
+
+	> :last-child {
+		margin-bottom: 0;
+	}
+
+	p {
+		margin: 0 0 0.5em;
+	}
+
+	ul,
+	ol {
+		margin: 0.35em 0;
+		padding-left: 1.35em;
+	}
+
+	a {
+		text-decoration: underline;
+		word-break: break-word;
+	}
+
+	img {
+		max-width: 100%;
+		height: auto;
+	}
 }
 
 // ---------------------------------------------------------------------------

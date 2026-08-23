@@ -19,7 +19,7 @@ class WP_GCalEvents_ICS_Parser {
 	 * Parse raw ICS file content into an array of normalised event arrays.
 	 *
 	 * @param string $ics_content Raw ICS file content.
-	 * @return array              Array of normalised event arrays.
+	 * @return array Array of normalised event arrays.
 	 */
 	public function parse( $ics_content ) {
 		if ( empty( $ics_content ) ) {
@@ -38,16 +38,16 @@ class WP_GCalEvents_ICS_Parser {
 		 */
 		$ics_content = preg_replace( '/\n[ \t]/', '', $ics_content );
 
-		$events        = array();
-		$lines         = explode( "\n", $ics_content );
-		$in_vevent     = false;
+		$events = array();
+		$lines = explode( "\n", $ics_content );
+		$in_vevent = false;
 		$current_event = array();
 
 		foreach ( $lines as $line ) {
 			$line = rtrim( $line ); // Remove trailing CR / whitespace.
 
 			if ( 'BEGIN:VEVENT' === $line ) {
-				$in_vevent     = true;
+				$in_vevent = true;
 				$current_event = array();
 				continue;
 			}
@@ -79,10 +79,10 @@ class WP_GCalEvents_ICS_Parser {
 	 * Parse a single property line and add it to the current event buffer.
 	 *
 	 * Format: PROPNAME[;PARAM=VALUE[;…]]:property-value
-	 * e.g.   DTSTART;TZID=America/New_York:20231015T100000
+	 * e.g. DTSTART;TZID=America/New_York:20231015T100000
 	 *
-	 * @param string $line         The ICS property line.
-	 * @param array  &$event_buffer Reference to the accumulator for the current VEVENT.
+	 * @param string $line The ICS property line.
+	 * @param array &$event_buffer Reference to the accumulator for the current VEVENT.
 	 */
 	private function parse_property_line( $line, array &$event_buffer ) {
 		// The first bare colon separates the property descriptor from the value.
@@ -92,10 +92,10 @@ class WP_GCalEvents_ICS_Parser {
 		}
 
 		$descriptor = substr( $line, 0, $colon_pos );
-		$raw_value  = substr( $line, $colon_pos + 1 );
+		$raw_value = substr( $line, $colon_pos + 1 );
 
 		// Split descriptor into property name + optional parameters.
-		$parts         = explode( ';', $descriptor );
+		$parts = explode( ';', $descriptor );
 		$property_name = strtoupper( $parts[0] );
 
 		// Collect parameters (PARAM=VALUE pairs).
@@ -108,7 +108,7 @@ class WP_GCalEvents_ICS_Parser {
 		}
 
 		$event_buffer[ $property_name ] = array(
-			'value'  => $this->unescape_ics_text( $raw_value ),
+			'value' => $this->unescape_ics_text( $raw_value ),
 			'params' => $params,
 		);
 	}
@@ -117,7 +117,7 @@ class WP_GCalEvents_ICS_Parser {
 	 * Unescape special characters in ICS text values per RFC 5545 § 3.3.11.
 	 *
 	 * @param string $value Raw property value.
-	 * @return string       Unescaped value.
+	 * @return string Unescaped value.
 	 */
 	private function unescape_ics_text( $value ) {
 		// Order matters: handle \\ first to avoid double-processing.
@@ -139,7 +139,7 @@ class WP_GCalEvents_ICS_Parser {
 	 * Returns null if the event lacks a required DTSTART.
 	 *
 	 * @param array $raw_props Raw property buffer from parse().
-	 * @return array|null      Normalised event or null.
+	 * @return array|null Normalised event or null.
 	 */
 	private function process_vevent( array $raw_props ) {
 		// DTSTART is mandatory per RFC 5545 § 3.6.1.
@@ -148,18 +148,18 @@ class WP_GCalEvents_ICS_Parser {
 		}
 
 		$dtstart_entry = $raw_props['DTSTART'];
-		$dtend_entry   = $raw_props['DTEND'] ?? $dtstart_entry;
+		$dtend_entry = $raw_props['DTEND'] ?? $dtstart_entry;
 
-		$start_value  = $dtstart_entry['value'];
+		$start_value = $dtstart_entry['value'];
 		$start_params = $dtstart_entry['params'];
-		$end_value    = $dtend_entry['value'];
-		$end_params   = $dtend_entry['params'];
+		$end_value = $dtend_entry['value'];
+		$end_params = $dtend_entry['params'];
 
 		/*
 		 * Determine if this is an all-day (DATE) event.
 		 * Indicators:
-		 *   - Explicit VALUE=DATE parameter.
-		 *   - DTSTART value is exactly 8 characters (YYYYMMDD) with no T.
+		 * - Explicit VALUE=DATE parameter.
+		 * - DTSTART value is exactly 8 characters (YYYYMMDD) with no T.
 		 */
 		$is_all_day = (
 			( isset( $start_params['VALUE'] ) && 'DATE' === strtoupper( $start_params['VALUE'] ) )
@@ -167,7 +167,7 @@ class WP_GCalEvents_ICS_Parser {
 		);
 
 		$start_ts = $this->parse_ics_datetime( $start_value, $start_params );
-		$end_ts   = $this->parse_ics_datetime( $end_value,   $end_params   );
+		$end_ts = $this->parse_ics_datetime( $end_value, $end_params );
 
 		if ( false === $start_ts ) {
 			return null; // Unparseable start date; skip the event.
@@ -178,23 +178,76 @@ class WP_GCalEvents_ICS_Parser {
 			$end_ts = $start_ts;
 		}
 
+		$description = $this->get_prop( $raw_props, 'DESCRIPTION', '' );
+		$location = $this->get_prop( $raw_props, 'LOCATION', '' );
+		$meeting = $this->extract_conference_info( $raw_props, $description, $location );
+
 		return array(
-			'id'              => $this->get_prop( $raw_props, 'UID', wp_generate_uuid4() ),
-			'title'           => $this->get_prop( $raw_props, 'SUMMARY', '' ),
-			'description'     => $this->get_prop( $raw_props, 'DESCRIPTION', '' ),
-			'location'        => $this->get_prop( $raw_props, 'LOCATION', '' ),
-			'all_day'         => $is_all_day,
+			'id' => $this->get_prop( $raw_props, 'UID', wp_generate_uuid4() ),
+			'title' => $this->get_prop( $raw_props, 'SUMMARY', '' ),
+			'description' => $description,
+			'location' => $location,
+			'meeting_url' => $meeting['url'],
+			'meeting_label' => $meeting['label'],
+			'all_day' => $is_all_day,
 			'start_timestamp' => $start_ts,
-			'end_timestamp'   => $end_ts,
+			'end_timestamp' => $end_ts,
 		);
+	}
+
+	/**
+	 * Determine the virtual meeting link attached to a VEVENT.
+	 *
+	 * Checks, in order:
+	 * 1. X-GOOGLE-CONFERENCE — the Meet link Google writes into its ICS feeds.
+	 * 2. CONFERENCE (RFC 7986) — the standard conferencing property.
+	 * 3. LOCATION, then DESCRIPTION, for links pasted in by the organiser.
+	 *
+	 * @param array $raw_props Raw property buffer for the VEVENT.
+	 * @param string $description Event description.
+	 * @param string $location Event location.
+	 * @return array{url:string,label:string} Empty strings when none is found.
+	 */
+	private function extract_conference_info( array $raw_props, $description, $location ) {
+		foreach ( array( 'X-GOOGLE-CONFERENCE', 'CONFERENCE' ) as $property ) {
+			$value = trim( $this->get_prop( $raw_props, $property, '' ) );
+
+			if ( '' === $value ) {
+				continue;
+			}
+
+			$url = esc_url_raw( $value );
+			if ( '' === $url ) {
+				continue;
+			}
+
+			$label = wp_gcal_events_meeting_label_for_url( $url );
+
+			// CONFERENCE may carry a human-readable name in its LABEL parameter.
+			if ( '' === $label && ! empty( $raw_props[ $property ]['params']['LABEL'] ) ) {
+				$label = $raw_props[ $property ]['params']['LABEL'];
+			}
+
+			return array(
+				'url' => $url,
+				'label' => '' !== $label ? $label : __( 'Online Meeting', 'wp-gcal-events' ),
+			);
+		}
+
+		$found = wp_gcal_events_find_meeting_in_text( $location );
+		if ( '' === $found['url'] ) {
+			$found = wp_gcal_events_find_meeting_in_text( $description );
+		}
+
+		return $found;
 	}
 
 	/**
 	 * Convenience method: get a property value from the raw buffer.
 	 *
-	 * @param array  $raw     Property buffer.
-	 * @param string $key     Property name (uppercase).
-	 * @param mixed  $default Default value if property is absent.
+	 * @param array $raw Property buffer.
+	 * @param string $key Property name (uppercase).
+	 * @param mixed $default Default value if property is absent.
 	 * @return mixed
 	 */
 	private function get_prop( array $raw, $key, $default = '' ) {
@@ -209,14 +262,14 @@ class WP_GCalEvents_ICS_Parser {
 	 * Parse an ICS date or datetime string into a Unix timestamp.
 	 *
 	 * Supported formats:
-	 *   DATE     : YYYYMMDD
-	 *   DATETIME : YYYYMMDDTHHmmssZ          (UTC)
-	 *   DATETIME : YYYYMMDDTHHmmss           (local / floating)
-	 *   DATETIME : YYYYMMDDTHHmmss + TZID param (named timezone)
+	 * DATE : YYYYMMDD
+	 * DATETIME : YYYYMMDDTHHmmssZ (UTC)
+	 * DATETIME : YYYYMMDDTHHmmss (local / floating)
+	 * DATETIME : YYYYMMDDTHHmmss + TZID param (named timezone)
 	 *
-	 * @param string $value  The raw date/datetime string.
-	 * @param array  $params Property parameters (may contain TZID).
-	 * @return int|false     Unix timestamp, or false on parse failure.
+	 * @param string $value The raw date/datetime string.
+	 * @param array $params Property parameters (may contain TZID).
+	 * @return int|false Unix timestamp, or false on parse failure.
 	 */
 	private function parse_ics_datetime( $value, array $params = array() ) {
 		$value = trim( $value );
@@ -233,12 +286,12 @@ class WP_GCalEvents_ICS_Parser {
 
 		// --- DATETIME: YYYYMMDDTHHmmss[Z] ---
 		if ( preg_match( '/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/', $value, $m ) ) {
-			$y      = (int) $m[1];
-			$mo     = (int) $m[2];
-			$d      = (int) $m[3];
-			$h      = (int) $m[4];
-			$mi     = (int) $m[5];
-			$s      = (int) $m[6];
+			$y = (int) $m[1];
+			$mo = (int) $m[2];
+			$d = (int) $m[3];
+			$h = (int) $m[4];
+			$mi = (int) $m[5];
+			$s = (int) $m[6];
 			$is_utc = 'Z' === $m[7];
 
 			if ( $is_utc ) {
@@ -263,7 +316,7 @@ class WP_GCalEvents_ICS_Parser {
 			// Floating / local time — use the WordPress-configured timezone.
 			try {
 				$wp_tz = wp_timezone();
-				$dt    = new DateTime(
+				$dt = new DateTime(
 					sprintf( '%04d-%02d-%02dT%02d:%02d:%02d', $y, $mo, $d, $h, $mi, $s ),
 					$wp_tz
 				);

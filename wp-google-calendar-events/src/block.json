@@ -16,9 +16,9 @@
 	],
 	"textdomain": "wp-gcal-events",
 	"editorScript": "file:./index.js",
-	"editorStyle":  "file:./index.css",
-	"style":        "file:./style-frontend.css",
-	"viewScript":   "file:./frontend.js",
+	"editorStyle": "file:./index.css",
+	"style": "file:./style-frontend.css",
+	"viewScript": "file:./frontend.js",
 	"attributes": {
 		"sourceType": {
 			"type": "string",
@@ -73,6 +73,19 @@
 		"showDescription": {
 			"type": "boolean",
 			"default": false
+		},
+		"descriptionLimitType": {
+			"type": "string",
+			"default": "none",
+			"enum": ["none", "characters", "words"]
+		},
+		"descriptionLimitValue": {
+			"type": "number",
+			"default": 200
+		},
+		"showVirtualMeeting": {
+			"type": "boolean",
+			"default": true
 		},
 		"eventsPerPage": {
 			"type": "number",

@@ -45,6 +45,9 @@ export default function Edit( { attributes, setAttributes } ) {
 		showTime,
 		showLocation,
 		showDescription,
+		descriptionLimitType,
+		descriptionLimitValue,
+		showVirtualMeeting,
 		eventsPerPage,
 		layoutStyle,
 		showMonthPicker,
@@ -248,11 +251,11 @@ export default function Edit( { attributes, setAttributes } ) {
 										? __(
 												'Only events with an exact (case-insensitive) match are shown.',
 												'wp-gcal-events'
-										  )
+										 )
 										: __(
 												'Events containing the filter text anywhere are shown (substring match).',
 												'wp-gcal-events'
-										  )
+										 )
 								}
 							/>
 
@@ -308,12 +311,91 @@ export default function Edit( { attributes, setAttributes } ) {
 						}
 					/>
 					<ToggleControl
+						label={ __( 'Show virtual meeting', 'wp-gcal-events' ) }
+						checked={ showVirtualMeeting }
+						onChange={ ( value ) =>
+							setAttributes( { showVirtualMeeting: value } )
+						}
+						help={ __(
+							'Show the video conference join link (Google Meet, Zoom, Teams, …) when the event has one. The link is always included in calendar exports.',
+							'wp-gcal-events'
+						) }
+					/>
+					<ToggleControl
 						label={ __( 'Show description', 'wp-gcal-events' ) }
 						checked={ showDescription }
 						onChange={ ( value ) =>
 							setAttributes( { showDescription: value } )
 						}
+						help={ __(
+							'Descriptions are rendered as formatted text, keeping any links and styling from the calendar.',
+							'wp-gcal-events'
+						) }
 					/>
+
+					{ showDescription && (
+						<Fragment>
+							<SelectControl
+								label={ __( 'Limit description length', 'wp-gcal-events' ) }
+								value={ descriptionLimitType }
+								options={ [
+									{
+										label: __( 'No limit', 'wp-gcal-events' ),
+										value: 'none',
+									},
+									{
+										label: __( 'By character count', 'wp-gcal-events' ),
+										value: 'characters',
+									},
+									{
+										label: __( 'By word count', 'wp-gcal-events' ),
+										value: 'words',
+									},
+								] }
+								onChange={ ( value ) => {
+									// Keep the amount inside the new unit's range
+									// (2000 characters is not a sane word count).
+									const bounds =
+										'words' === value
+											? { min: 5, max: 300, fallback: 40 }
+											: { min: 20, max: 2000, fallback: 200 };
+									const inRange =
+										descriptionLimitValue >= bounds.min &&
+										descriptionLimitValue <= bounds.max;
+
+									setAttributes( {
+										descriptionLimitType: value,
+										descriptionLimitValue: inRange
+											? descriptionLimitValue
+											: bounds.fallback,
+									} );
+								} }
+								help={ __(
+									'Only affects what is displayed — calendar exports always carry the full description.',
+									'wp-gcal-events'
+								) }
+							/>
+
+							{ 'none' !== descriptionLimitType && (
+								<RangeControl
+									label={
+										'words' === descriptionLimitType
+											? __( 'Maximum words', 'wp-gcal-events' )
+											: __( 'Maximum characters', 'wp-gcal-events' )
+									}
+									value={ descriptionLimitValue }
+									onChange={ ( value ) =>
+										setAttributes( {
+											descriptionLimitValue: value,
+										} )
+									}
+									min={ 'words' === descriptionLimitType ? 5 : 20 }
+									max={ 'words' === descriptionLimitType ? 300 : 2000 }
+									step={ 'words' === descriptionLimitType ? 5 : 20 }
+								/>
+							) }
+						</Fragment>
+					) }
 				</PanelBody>
 				<PanelBody
 					title={ __( 'Layout & Pagination', 'wp-gcal-events' ) }
@@ -357,12 +439,12 @@ export default function Edit( { attributes, setAttributes } ) {
 						label={ __( 'Date format', 'wp-gcal-events' ) }
 						value={ dateFormat }
 						options={ [
-							{ label: 'October 15, 2024',  value: 'F j, Y' },
-							{ label: 'Oct 15, 2024',      value: 'M j, Y' },
-							{ label: '10/15/2024',         value: 'm/d/Y'  },
-							{ label: '15/10/2024',         value: 'd/m/Y'  },
-							{ label: '2024-10-15',         value: 'Y-m-d'  },
-							{ label: '15 October 2024',   value: 'j F Y'  },
+							{ label: 'October 15, 2024', value: 'F j, Y' },
+							{ label: 'Oct 15, 2024', value: 'M j, Y' },
+							{ label: '10/15/2024', value: 'm/d/Y' },
+							{ label: '15/10/2024', value: 'd/m/Y' },
+							{ label: '2024-10-15', value: 'Y-m-d' },
+							{ label: '15 October 2024', value: 'j F Y' },
 						] }
 						onChange={ ( value ) =>
 							setAttributes( { dateFormat: value } )

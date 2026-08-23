@@ -3,7 +3,7 @@
  * Plugin Name:       WP Google Calendar Event List
  * Plugin URI:        https://github.com/aaronfury/wp-google-calendar-events
  * Description:       Display events from Google Calendar or a public ICS file in a customizable Gutenberg block, with the ability to filter the displayed events
- * Version:           0.1.20260614
+ * Version:           0.1.20260823
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Aaron Fury
@@ -31,6 +31,8 @@ define( 'WP_GCAL_EVENTS_BLOCK_NAME', 'wp-gcal-events/wp-google-calendar-events' 
 // ---------------------------------------------------------------------------
 // Includes
 // ---------------------------------------------------------------------------
+require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/text-helpers.php';
+require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/meeting-helpers.php';
 require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/class-ics-parser.php';
 require_once WP_GCAL_EVENTS_PLUGIN_DIR . 'includes/class-calendar-fetcher.php';
 
@@ -99,7 +101,10 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 		'showDate'        => true,
 		'showTitle'       => true,
 		'showDescription' => false,
+		'descriptionLimitType'  => 'none',
+		'descriptionLimitValue' => 200,
 		'showLocation'    => true,
+		'showVirtualMeeting' => true,
 		'eventsPerPage'   => 10,
 		'layoutStyle'     => 'list',
 		'showMonthPicker' => true,
@@ -127,6 +132,11 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 	$events_per_page = max( 1, min( 100, absint( $atts['eventsPerPage'] ) ) );
 	$layout_style    = in_array( $atts['layoutStyle'], array( 'list', 'compact' ), true ) ? $atts['layoutStyle'] : 'list';
 	$date_format     = sanitize_text_field( $atts['dateFormat'] );
+
+	// Optional description length cap (display only — exports keep the full text).
+	$desc_limit_type  = in_array( $atts['descriptionLimitType'], array( 'none', 'characters', 'words' ), true )
+	                    ? $atts['descriptionLimitType'] : 'none';
+	$desc_limit_value = max( 1, min( 5000, absint( $atts['descriptionLimitValue'] ) ) );
 
 	// Past/future display windows ("all" = unbounded on that side).
 	$window_units    = array( 'all', 'weeks', 'months', 'years' );
@@ -165,7 +175,10 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 		'showDate'        => (bool) $atts['showDate'],
 		'showTitle'       => (bool) $atts['showTitle'],
 		'showDescription' => (bool) $atts['showDescription'],
+		'descriptionLimitType'  => $desc_limit_type,
+		'descriptionLimitValue' => $desc_limit_value,
 		'showLocation'    => (bool) $atts['showLocation'],
+		'showVirtualMeeting' => (bool) $atts['showVirtualMeeting'],
 		'showMonthPicker' => (bool) $atts['showMonthPicker'],
 		'showPagination'  => (bool) $atts['showPagination'],
 		'eventsPerPage'   => $events_per_page,
@@ -282,8 +295,9 @@ function wp_gcal_events_render_block( $attributes, $content ) {
 /**
  * Convert a raw normalised event into an output-ready array.
  *
- * Adds formatted date/time strings, ICS-formatted dates, and generates all
- * three export URLs. Does NOT include the API key or Calendar ID.
+ * Adds formatted date/time strings, ICS-formatted dates, a sanitised display
+ * copy of the description, and generates all three export URLs. Does NOT
+ * include the API key or Calendar ID.
  *
  * @param array $event   Normalised event from the fetcher.
  * @param array $display Display settings.
@@ -301,6 +315,31 @@ function wp_gcal_events_prepare_event( $event, $display ) {
 	$desc      = isset( $event['description'] ) ? (string) $event['description'] : '';
 	$location  = isset( $event['location'] ) ? (string) $event['location'] : '';
 	$date_fmt  = ! empty( $display['dateFormat'] ) ? $display['dateFormat'] : 'F j, Y';
+
+	// Virtual meeting (video conference) details, when the event has one.
+	$meeting_url   = isset( $event['meeting_url'] ) ? esc_url_raw( (string) $event['meeting_url'] ) : '';
+	$meeting_label = isset( $event['meeting_label'] ) ? sanitize_text_field( (string) $event['meeting_label'] ) : '';
+
+	/*
+	 * Export payloads carry the meeting link even when the join details are not
+	 * displayed on the page, so an event added to Google/Outlook/Yahoo/.ics is
+	 * always joinable. When there is no physical location, the service name
+	 * ("Google Meet") is used as the location.
+	 */
+	$export_desc     = wp_gcal_events_export_description( $desc, $meeting_url, $meeting_label );
+	$export_location = wp_gcal_events_export_location( $location, $meeting_url, $meeting_label );
+
+	/*
+	 * Display copy of the description: rich text from the calendar is rendered
+	 * as HTML (sanitised with wp_kses_post) rather than escaped, and shortened
+	 * to the configured word/character budget. The export copy above is always
+	 * the full, untrimmed description.
+	 */
+	$desc_html = wp_gcal_events_description_html(
+		$desc,
+		$display['descriptionLimitType'] ?? 'none',
+		$display['descriptionLimitValue'] ?? 0
+	);
 
 	// Formatted display strings (using the site's configured timezone).
 	$start_date  = wp_date( $date_fmt, $start_ts );
@@ -321,22 +360,28 @@ function wp_gcal_events_prepare_event( $event, $display ) {
 	}
 
 	return array(
-		'id'          => sanitize_text_field( $event['id'] ?? '' ),
-		'title'       => $title,
-		'description' => $desc,
-		'location'    => $location,
-		'allDay'      => $all_day,
-		'startDate'   => $start_date,
-		'startTime'   => $start_time,
-		'endTime'     => $end_time,
-		'startTs'     => $start_ts,
-		'endTs'       => $end_ts,
-		'monthYear'   => $month_year,
-		'startICS'    => $start_ics,
-		'endICS'      => $end_ics,
-		'googleUrl'   => wp_gcal_events_google_calendar_url( $title, $start_ics, $end_ics_google, $desc, $location, $all_day ),
-		'outlookUrl'  => wp_gcal_events_outlook_url( $title, $start_ts, $end_ts, $desc, $location, $all_day ),
-		'yahooUrl'    => wp_gcal_events_yahoo_url( $title, $start_ics, $end_ics, $desc, $location ),
+		'id'                => sanitize_text_field( $event['id'] ?? '' ),
+		'title'             => $title,
+		// Sanitised, length-limited HTML for display.
+		'descriptionHtml'   => $desc_html,
+		'location'          => $location,
+		'meetingUrl'        => $meeting_url,
+		'meetingLabel'      => $meeting_label,
+		'allDay'            => $all_day,
+		'startDate'         => $start_date,
+		'startTime'         => $start_time,
+		'endTime'           => $end_time,
+		'startTs'           => $start_ts,
+		'endTs'             => $end_ts,
+		'monthYear'         => $month_year,
+		'startICS'          => $start_ics,
+		'endICS'            => $end_ics,
+		// Used by the client-side .ics generator so downloads match the links.
+		'exportDescription' => $export_desc,
+		'exportLocation'    => $export_location,
+		'googleUrl'         => wp_gcal_events_google_calendar_url( $title, $start_ics, $end_ics_google, $export_desc, $export_location, $all_day ),
+		'outlookUrl'        => wp_gcal_events_outlook_url( $title, $start_ts, $end_ts, $export_desc, $export_location, $all_day ),
+		'yahooUrl'          => wp_gcal_events_yahoo_url( $title, $start_ics, $end_ics, $export_desc, $export_location ),
 	);
 }
 
@@ -475,6 +520,8 @@ function wp_gcal_events_build_block_html( $events, $display, $block_id ) {
 		'addToOutlook' => __( 'Outlook', 'wp-gcal-events' ),
 		'addToYahoo'   => __( 'Yahoo Calendar', 'wp-gcal-events' ),
 		'allDay'       => __( 'All Day', 'wp-gcal-events' ),
+		'joinMeeting'  => __( 'Join', 'wp-gcal-events' ),
+		'onlineMeeting'=> __( 'Online Meeting', 'wp-gcal-events' ),
 		'noEvents'     => __( 'No events found for this period.', 'wp-gcal-events' ),
 		'addToCalendar'=> __( 'Add to calendar:', 'wp-gcal-events' ),
 	);

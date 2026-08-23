@@ -3,8 +3,8 @@
  *
  * The single source of truth for turning the embedded JSON payload into the
  * interactive event list. Used by BOTH:
- *   - frontend.js  (the published page view script), and
- *   - edit.js      (the block editor preview).
+ * - frontend.js (the published page view script), and
+ * - edit.js (the block editor preview).
  *
  * Keeping the renderer here guarantees the editor preview and the live
  * frontend produce byte-for-byte identical markup.
@@ -323,11 +323,12 @@ export class WPGCalEventsBlock {
 
 		content.appendChild( header );
 
-		// --- Body: location + description ---
+		// --- Body: location + virtual meeting + description ---
 		const hasLocation = s.showLocation && event.location;
-		const hasDescription = s.showDescription && event.description;
+		const hasMeeting = s.showVirtualMeeting !== false && event.meetingUrl;
+		const hasDescription = s.showDescription && event.descriptionHtml;
 
-		if ( hasLocation || hasDescription ) {
+		if ( hasLocation || hasMeeting || hasDescription ) {
 			const body = document.createElement( 'div' );
 			body.className = 'wp-gcal-events-item-body';
 
@@ -338,11 +339,20 @@ export class WPGCalEventsBlock {
 				body.appendChild( locDiv );
 			}
 
+			if ( hasMeeting ) {
+				body.appendChild( this._buildMeetingRow( event ) );
+			}
+
 			if ( hasDescription ) {
 				const descDiv = document.createElement( 'div' );
 				descDiv.className = 'wp-gcal-events-description';
-				// Convert newlines to <br> and escape HTML.
-				descDiv.innerHTML = this._esc( event.description ).replace( /\n/g, '<br>' );
+				/*
+				 * Rendered as markup, not escaped, so calendar descriptions keep
+				 * their links and formatting. The payload's descriptionHtml is
+				 * sanitised server-side with wp_kses_post() and already trimmed
+				 * to the configured word/character limit.
+				 */
+				descDiv.innerHTML = event.descriptionHtml;
 				body.appendChild( descDiv );
 			}
 
@@ -353,6 +363,41 @@ export class WPGCalEventsBlock {
 		content.appendChild( this._buildActions( event ) );
 		li.appendChild( content );
 		return li;
+	}
+
+	/**
+	 * Build the virtual meeting row: a video icon, the service name, and a
+	 * link that opens the meeting in a new tab.
+	 *
+	 * @param {Object} event Prepared event data.
+	 * @returns {HTMLDivElement}
+	 */
+	_buildMeetingRow( event ) {
+		const i18n = this.i18n;
+		const label = event.meetingLabel || i18n.onlineMeeting || 'Online Meeting';
+
+		const row = document.createElement( 'div' );
+		row.className = 'wp-gcal-events-meeting';
+		row.innerHTML = this._videoIcon();
+
+		const name = document.createElement( 'span' );
+		name.className = 'wp-gcal-events-meeting-label';
+		name.textContent = label;
+		row.appendChild( name );
+
+		const link = document.createElement( 'a' );
+		link.className = 'wp-gcal-events-meeting-link';
+		link.href = event.meetingUrl;
+		link.target = '_blank';
+		link.rel = 'noopener noreferrer';
+		link.textContent = i18n.joinMeeting || 'Join';
+		link.setAttribute(
+			'aria-label',
+			`${ i18n.joinMeeting || 'Join' } ${ label }: ${ event.title || '' }`.trim()
+		);
+		row.appendChild( link );
+
+		return row;
 	}
 
 	/**
@@ -523,11 +568,33 @@ export class WPGCalEventsBlock {
 			`SUMMARY:${ this._escapeICSText( event.title || '' ) }`,
 		];
 
-		if ( event.description ) {
-			lines.push( `DESCRIPTION:${ this._escapeICSText( event.description ) }` );
+		/*
+		 * Use the export description/location prepared server-side so the .ics
+		 * download carries the same virtual meeting details as the Google,
+		 * Outlook, and Yahoo links: the join URL is appended to the body, and
+		 * the location falls back to the service name (e.g. "Google Meet")
+		 * for events with no physical location. Unlike the displayed copy, the
+		 * export description is the full, untrimmed text.
+		 */
+		const description = event.exportDescription || '';
+		const location = event.exportLocation || event.location || '';
+
+		if ( description ) {
+			lines.push( `DESCRIPTION:${ this._escapeICSText( description ) }` );
 		}
-		if ( event.location ) {
-			lines.push( `LOCATION:${ this._escapeICSText( event.location ) }` );
+		if ( location ) {
+			lines.push( `LOCATION:${ this._escapeICSText( location ) }` );
+		}
+		if ( event.meetingUrl ) {
+			// RFC 7986 CONFERENCE, plus Google's own property for Meet links.
+			// Parameter values are quoted, not text-escaped, per RFC 5545 § 3.2.
+			const meetingLabel = String(
+				event.meetingLabel || 'Online Meeting'
+			).replace( /["\\]/g, '' );
+			lines.push(
+				`CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL="${ meetingLabel }":${ event.meetingUrl }`
+			);
+			lines.push( `X-GOOGLE-CONFERENCE:${ event.meetingUrl }` );
 		}
 
 		lines.push( 'END:VEVENT', 'END:VCALENDAR' );
@@ -639,6 +706,16 @@ export class WPGCalEventsBlock {
 	 */
 	_pinIcon( size = 14 ) {
 		return `<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
+	}
+
+	/**
+	 * Return an inline video-camera SVG icon string.
+	 *
+	 * @param {number} [size=14]
+	 * @returns {string}
+	 */
+	_videoIcon( size = 14 ) {
+		return `<svg class="wp-gcal-events-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${ size }" height="${ size }"><path fill="currentColor" d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>`;
 	}
 
 	/**
